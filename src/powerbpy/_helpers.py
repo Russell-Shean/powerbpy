@@ -79,3 +79,32 @@ def check_colors(name, values):
     """Check every colour in a list."""
     for i, value in enumerate(values):
         check_color(f"{name}[{i}]", value)
+
+
+# Python encoding name -> Windows code page used by Power Query's Csv.Document
+_CODE_PAGES = {
+    "utf_8": 65001,
+    "utf_8_sig": 65001,
+    "cp1252": 1252,
+    "latin_1": 28591,
+    "iso8859_15": 28605,
+    "utf_16": 1200,
+    "utf_16_le": 1200,
+    "utf_16_be": 1201,
+    "ascii": 20127,
+}
+
+
+def code_page(encoding):
+    """Return the Windows code page Power Query needs for a Python encoding name."""
+    import codecs  # pylint: disable=import-outside-toplevel
+    try:
+        name = codecs.lookup(encoding).name.replace("-", "_")
+    except LookupError as error:
+        raise ValueError(f"Unknown encoding {encoding!r}") from error
+    if name not in _CODE_PAGES:
+        raise ValueError(
+            f"powerbpy can't tell Power BI about the {encoding!r} encoding yet. "
+            f"Supported: {', '.join(sorted(_CODE_PAGES))}"
+        )
+    return _CODE_PAGES[name]

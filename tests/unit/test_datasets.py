@@ -88,6 +88,32 @@ def test_partition_reads_the_csv(dashboard, csv_file):
     assert "partition things = m" in text
 
 
+def test_partition_reads_csv_as_utf8_by_default(dashboard, tmp_path):
+    path = tmp_path / "places.csv"
+    path.write_text("name,value\nFranche-Comté,1\nThüringen,2\n", encoding="utf-8")
+    dataset = dashboard.add_local_csv(str(path))
+    assert "Encoding=65001" in table_text(dashboard, "places")
+    assert list(dataset.dataset["name"]) == ["Franche-Comté", "Thüringen"]
+
+
+def test_partition_uses_the_given_encoding(dashboard, tmp_path):
+    path = tmp_path / "legacy.csv"
+    path.write_bytes("name,value\nFranche-Comté,1\n".encode("cp1252"))
+    dataset = dashboard.add_local_csv(str(path), encoding="cp1252")
+    assert "Encoding=1252" in table_text(dashboard, "legacy")
+    assert dataset.dataset["name"][0] == "Franche-Comté"
+
+
+def test_unknown_encoding_is_rejected(dashboard, csv_file):
+    with pytest.raises(ValueError, match="encoding"):
+        dashboard.add_local_csv(str(csv_file), encoding="klingon")
+
+
+def test_unsupported_encoding_is_rejected(dashboard, csv_file):
+    with pytest.raises(ValueError, match="can't tell Power BI"):
+        dashboard.add_local_csv(str(csv_file), encoding="shift_jis")
+
+
 def test_index_column_is_renamed(dashboard, tmp_path):
     path = tmp_path / "indexed.csv"
     path.write_text(",a\n0,1\n1,2\n", encoding="utf-8")
@@ -160,6 +186,7 @@ def test_blob_interactive_login(dashboard, azure):
     assert azure["client"].call_args.kwargs["account_url"] == ACCOUNT_URL
     text = table_text(dashboard)
     assert f'AzureStorage.Blobs("{ACCOUNT_URL}")' in text
+    assert "Encoding=65001" in text
     assert "column 'year'" in text
 
 

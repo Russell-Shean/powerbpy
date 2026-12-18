@@ -49,7 +49,7 @@ table sales_final_dataset
 		mode: import
 		source =
 				let
-					Source = Csv.Document(File.Contents("<ROOT>\examples\data\sales_final_dataset.csv"),[Delimiter=",", Columns=5, Encoding=1252, QuoteStyle=QuoteStyle.None]),
+					Source = Csv.Document(File.Contents("<ROOT>\examples\data\sales_final_dataset.csv"),[Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.None]),
 					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
 					#"Replaced Value" = Table.ReplaceValue(#"Promoted Headers","NA",null,Replacer.ReplaceValue,{"Name", "Sales First 180 Days", "Sales Last 180 Days", "Starting Size", "Ending Size"}),
 					#"Changed Type" = Table.TransformColumnTypes(#"Replaced Value",{{"Name", type text}, {"Sales First 180 Days", type number}, {"Sales Last 180 Days", type number}, {"Starting Size", type text}, {"Ending Size", type text}})

@@ -71,12 +71,38 @@ def test_slicer(data_page, visual_json):
     assert literal(visual["visualContainerObjects"]["title"][0]["properties"]["text"]) == "'Season'"
 
 
-def test_slicer_filter_uses_column(data_page, visual_json):
+def test_slicer_starts_with_nothing_selected(data_page, visual_json):
+    """No filter by default, so every visual the slicer filters shows all data (bug 28)."""
     general = visual_json(data_page.add_slicer(**SLICER))["visual"]["objects"]["general"][0]
+    assert "filter" not in general["properties"]
+    assert literal(general["properties"]["orientation"]) == "1D"
+
+
+def test_slicer_default_value(data_page, visual_json):
+    general = visual_json(data_page.add_slicer(**SLICER, default_value="Fall"))["visual"]["objects"]["general"][0]
     filt = general["properties"]["filter"]["filter"]
     assert filt["From"][0]["Entity"] == "wa_bigfoot_by_county"
-    expression = filt["Where"][0]["Condition"]["In"]["Expressions"][0]["Column"]
-    assert expression["Property"] == "season"
+    condition = filt["Where"][0]["Condition"]["In"]
+    assert condition["Expressions"][0]["Column"]["Property"] == "season"
+    assert condition["Values"] == [[{"Literal": {"Value": "'Fall'"}}]]
+
+
+def test_slicer_default_value_is_escaped(data_page, visual_json):
+    general = visual_json(data_page.add_slicer(**SLICER, default_value="Rock 'n' roll"))["visual"]["objects"]["general"][0]
+    value = general["properties"]["filter"]["filter"]["Where"][0]["Condition"]["In"]["Values"][0][0]
+    assert value["Literal"]["Value"] == "'Rock ''n'' roll'"
+
+
+def test_map_slicer_starts_with_nothing_selected(data_dashboard, examples_data, visual_json):
+    page = data_dashboard.new_page("Map")
+    page.add_shape_map(visual_id="map", data_source="wa_bigfoot_by_county",
+                       shape_file_path=str(examples_data / "2019_53_WA_Counties9467365124727016.json"),
+                       map_title="m", location_var="county", color_var="count",
+                       color_palette=["#111111", "#222222"], percentile_bin_breaks=[0, 0.5, 1],
+                       filtering_var="season", height=300, width=400, x_position=200,
+                       y_position=0, add_legend=False)
+    slicer = next(v for v in page.visuals if v.visual_id == "season_slicer")
+    assert "filter" not in visual_json(slicer)["visual"]["objects"]["general"][0]["properties"]
 
 
 # ---------------------------------------------------------------------------

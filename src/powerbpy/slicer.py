@@ -1,6 +1,7 @@
 """A generic class for slicers"""
 
 
+from powerbpy._helpers import pbi_literal
 from powerbpy.visual import _Visual
 
 
@@ -32,7 +33,8 @@ class _Slicer(_Visual):
                background_color,
                background_color_alpha,
                parent_group_id,
-               alt_text = "A slicer"):
+               alt_text = "A slicer",
+               default_value = None):
 
         '''Add a slicer to a page
 
@@ -70,6 +72,8 @@ class _Slicer(_Visual):
             Hex code for the background color of the slicer. Defaults to None (transparent)
         parent_group_id: str
             This should be a valid id code for another power BI visual. If supplied the current visual will be nested inside the parent group.
+        default_value: str
+            Optional. A value from column_name that the slicer starts with selected. Defaults to None: nothing is selected, so the report opens showing all data.
 
         Notes
         ------
@@ -140,63 +144,43 @@ class _Slicer(_Visual):
             ]
 
         self.visual_json["visual"]["objects"]["general"] = [
-
             {
-                    "properties": {
-                        "orientation": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "1D"
-                                }
-                            }
-                        },
-                        "filter": {
-                            "filter": {
-                                "Version": 2,
-                                "From": [
-                                    {
-                                        "Name": "w",
-                                        "Entity": data_source,
-                                        "Type": 0
-                                    }
-                                ],
-                                "Where": [
-                                    {
-                                        "Condition": {
-                                            "In": {
-                                                "Expressions": [
-                                                    {
-                                                        "Column": {
-                                                            "Expression": {
-                                                                "SourceRef": {
-                                                                    "Source": "w"
-                                                                }
-                                                            },
-                                                            "Property": column_name
-                                                        }
-                                                    }
-                                                ],
-                                                "Values": [
-                                                    [
-                                                        {
-                                                            "Literal": {
-                                                                "Value": "'Click on any other button to get rid of this extra button'"
-                                                            }
-                                                        }
-                                                    ]
-                                                ]
-                                            }
-                                        }
-                                    }
-                                ]
+                "properties": {
+                    "orientation": {
+                        "expr": {
+                            "Literal": {
+                                "Value": "1D"
                             }
                         }
                     }
                 }
-
-
-
+            }
         ]
+
+        # Slicers open with nothing selected (all data visible) unless a
+        # default_value is given. (They used to open filtered to a placeholder
+        # value that doesn't exist in the data, which emptied every visual the
+        # slicer filters, such as shape maps, until a real value was clicked.)
+        if default_value is not None:
+            self.visual_json["visual"]["objects"]["general"][0]["properties"]["filter"] = {
+                "filter": {
+                    "Version": 2,
+                    "From": [{"Name": "w", "Entity": data_source, "Type": 0}],
+                    "Where": [{
+                        "Condition": {
+                            "In": {
+                                "Expressions": [{
+                                    "Column": {
+                                        "Expression": {"SourceRef": {"Source": "w"}},
+                                        "Property": column_name,
+                                    }
+                                }],
+                                "Values": [[{"Literal": {"Value": pbi_literal(default_value)}}]],
+                            }
+                        }
+                    }],
+                }
+            }
 
         self.visual_json["visual"]["objects"]["selection"] = [
                 {

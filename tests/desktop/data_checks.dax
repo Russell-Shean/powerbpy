@@ -1,0 +1,16 @@
+// DAX queries run once by .github/scripts/screenshot_pbip_pages.ps1 against the
+// refreshed test dashboard in Power BI Desktop. Results go to
+// screenshots/dax-results.txt and are checked by tests/desktop/test_visual_regression.py.
+// Queries are separated by blank lines.
+
+// Bug 27: accented store names must survive the CSV import
+EVALUATE FILTER(VALUES('sales_final_dataset'[Name]), CONTAINSSTRING('sales_final_dataset'[Name], "Franche"))
+
+// Bug 28: the map's measures with no season filter
+EVALUATE ROW("Measure Value", [Measure Value], "Bin Assignment Measure", [Bin Assignment Measure], "20 percentile", [20 percentile], "Bin 1 Range", [Bin 1 Range])
+
+// Bug 28: the same measures with one real season selected
+EVALUATE ROW("Measure Value", CALCULATE([Measure Value], 'wa_bigfoot_by_county'[season] = "Fall"), "Bin 1 Range", CALCULATE([Bin 1 Range], 'wa_bigfoot_by_county'[season] = "Fall"))
+
+// Bug 28: the same measures filtered to the slicer's built-in placeholder value
+EVALUATE ROW("Measure Value", CALCULATE([Measure Value], 'wa_bigfoot_by_county'[season] = "Click on any other button to get rid of this extra button"), "Bin 1 Range", CALCULATE([Bin 1 Range], 'wa_bigfoot_by_county'[season] = "Click on any other button to get rid of this extra button"))

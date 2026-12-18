@@ -30,7 +30,7 @@ table wa_bigfoot_by_county
 		mode: import
 		source =
 				let
-					Source = Csv.Document(File.Contents("<ROOT>\examples\data\wa_bigfoot_by_county.csv"),[Delimiter=",", Columns=3, Encoding=1252, QuoteStyle=QuoteStyle.None]),
+					Source = Csv.Document(File.Contents("<ROOT>\examples\data\wa_bigfoot_by_county.csv"),[Delimiter=",", Columns=3, Encoding=65001, QuoteStyle=QuoteStyle.None]),
 					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
 					#"Replaced Value" = Table.ReplaceValue(#"Promoted Headers","NA",null,Replacer.ReplaceValue,{"county", "season", "count"}),
 					#"Changed Type" = Table.TransformColumnTypes(#"Replaced Value",{{"county", type text}, {"season", type text}, {"count", Int64.Type}})

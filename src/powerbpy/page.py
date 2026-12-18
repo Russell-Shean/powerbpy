@@ -380,7 +380,8 @@ class _Page:
                background_color = None,
                parent_group_id = None,
                alt_text= "A slicer",
-               background_color_alpha=None):
+               background_color_alpha=None,
+               default_value=None):
 
         '''Add a slicer to a page
 
@@ -412,6 +413,8 @@ class _Page:
             This should be a valid id code for another Power BI visual. If supplied the current visual will be nested inside the parent group.
         alt_text : str
             Alternate text for the visualization can be provided as an argument. This is important for screen readers (accessibility) or if the visualization doesn't load properly.
+        default_value : str
+            Optional. A value from column_name that the slicer starts with selected. Defaults to None: nothing is selected, so the report opens showing all data.
 
         Notes
         ------
@@ -434,7 +437,8 @@ class _Page:
                parent_group_id=parent_group_id,
                alt_text = alt_text,
                  background_color=background_color,
-                 background_color_alpha=background_color_alpha)
+                 background_color_alpha=background_color_alpha,
+                 default_value=default_value)
 
         self.visuals.append(slicer)
         return slicer

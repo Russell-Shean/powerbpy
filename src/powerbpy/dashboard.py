@@ -529,7 +529,8 @@ class Dashboard:
         return tmdl
 
     def add_local_csv(self,
-                      data_path):
+                      data_path,
+                      encoding="utf-8"):
 
         '''Add a locally stored CSV file to a dashboard
 
@@ -537,6 +538,8 @@ class Dashboard:
         ----------
         data_path : str       
             The path where the csv file is stored. Can be a relative path. The M code requires a full path, but this python function will help you resolve any valid relative paths to an absolute path.
+        encoding : str
+            The file's text encoding. Defaults to "utf-8". Use "cp1252" for files saved by older Windows programs (for example Excel's plain "CSV" option). Power BI is told to read the file with the same encoding, so accented characters come through correctly.
 
         Returns
         -------
@@ -557,7 +560,8 @@ class Dashboard:
         from powerbpy.dataset_csv import _LocalCsv
 
         dataset = _LocalCsv(self,
-                           data_path)
+                           data_path,
+                           encoding=encoding)
 
         self.datasets.append(dataset)
         return dataset

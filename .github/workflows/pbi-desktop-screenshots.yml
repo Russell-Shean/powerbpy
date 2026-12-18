@@ -71,9 +71,17 @@ jobs:
       - name: Screenshot every page
         shell: pwsh
         run: |
+          # Pop-ups Desktop shows on a fresh install; they are closed before
+          # each screenshot. Add new titles here if Desktop starts showing more.
+          $popups = @(
+            "Optimize your report for mobile",
+            "Collaborate and share"
+          )
           ./.github/scripts/screenshot_pbip_pages.ps1 `
             -PbipPath test_dashboard/test_dashboard.pbip `
-            -OutDir screenshots
+            -OutDir screenshots `
+            -PopupTitles $popups `
+            -DaxQueryFile tests/desktop/data_checks.dax
 
       - name: Compare with approved screenshots
         if: always()

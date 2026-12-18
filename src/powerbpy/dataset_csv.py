@@ -12,7 +12,7 @@ import pandas as pd  # pylint: disable=import-error
 from azure.identity import InteractiveBrowserCredential  # pylint: disable=import-error
 from azure.storage.filedatalake import DataLakeFileClient  # pylint: disable=import-error
 
-from powerbpy._helpers import m_string, tmdl_name
+from powerbpy._helpers import code_page, m_string, tmdl_name
 from powerbpy.data_set import _DataSet
 
 
@@ -25,7 +25,8 @@ class _LocalCsv(_DataSet):
 
     def __init__(self,
                  dashboard,
-                 data_path):
+                 data_path,
+                 encoding="utf-8"):
 
         # pylint: disable=too-few-public-methods
         # pylint: disable=too-many-locals
@@ -34,7 +35,9 @@ class _LocalCsv(_DataSet):
         super().__init__(dashboard,data_path)
 
         # load the dataset as a pandas dataframe
-        self.dataset = pd.read_csv(self.data_path)
+        # Read with the same encoding Power BI will be told to use
+        self.code_page = code_page(encoding)
+        self.dataset = pd.read_csv(self.data_path, encoding=encoding)
 
         # Build the tmdl file based on the method defined on the parent class
         self._create_tmdl()
@@ -51,7 +54,7 @@ class _LocalCsv(_DataSet):
         with open(self.dataset_file_path, 'a', encoding="utf-8") as file:
             file.write(f'\tpartition {tmdl_name(self.dataset_name)} = m\n')
             file.write('\t\tmode: import\n\t\tsource =\n\t\t\t\tlet\n')
-            file.write(f'\t\t\t\t\tSource = Csv.Document(File.Contents({m_string(self.data_path_reversed)}),[Delimiter=",", Columns={len(self.dataset.columns)}, Encoding=1252, QuoteStyle=QuoteStyle.None]),\n')
+            file.write(f'\t\t\t\t\tSource = Csv.Document(File.Contents({m_string(self.data_path_reversed)}),[Delimiter=",", Columns={len(self.dataset.columns)}, Encoding={self.code_page}, QuoteStyle=QuoteStyle.None]),\n')
             file.write('\t\t\t\t\t#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),\n')
             file.write(f'\t\t\t\t\t#"Replaced Value" = Table.ReplaceValue(#"Promoted Headers","NA",null,Replacer.ReplaceValue,{{{replacement_values}}}),\n')
             file.write(f'\t\t\t\t\t#"Changed Type" = Table.TransformColumnTypes(#"Replaced Value",{{{formatted_column_details}}})\n')
@@ -228,7 +231,7 @@ class _BlobCsv(_DataSet):
             file.write(f'\t\t\t\t\tSource = AzureStorage.Blobs("{account_url}"),\n')
             file.write(f'\t\t\t\t\t#"{blob_name}1" = Source{{[Name="{blob_name}"]}}[Data],\n')
             file.write(f'\t\t\t\t\t#"https://{account_name} blob core windows net/{blob_name}/_{data_path.replace(".csv", "")} csv" = #"{blob_name}1"{{[#"Folder Path"="{account_url}/{blob_name}/",Name="{self.data_path}"]}}[Content],\n')
-            file.write(f'\t\t\t\t\t#"Imported CSV" = Csv.Document(#"https://{account_name} blob core windows net/{blob_name}/_{data_path.replace(".csv", "")} csv",[Delimiter=",", Columns={len(self.dataset.columns)}, Encoding=1252, QuoteStyle=QuoteStyle.None]),\n')
+            file.write(f'\t\t\t\t\t#"Imported CSV" = Csv.Document(#"https://{account_name} blob core windows net/{blob_name}/_{data_path.replace(".csv", "")} csv",[Delimiter=",", Columns={len(self.dataset.columns)}, Encoding=65001, QuoteStyle=QuoteStyle.None]),\n')
             file.write('\t\t\t\t\t#"Promoted Headers" = Table.PromoteHeaders(#"Imported CSV", [PromoteAllScalars=true]),\n')
             file.write(f'\t\t\t\t\t#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{{ formatted_column_details }}})\n')
             file.write('\t\t\t\tin\n\t\t\t\t\t#"Changed Type"\n\n')

@@ -13,9 +13,14 @@
          project has opened, not just the splash screen or "Untitled")
       4. waits until Desktop's local Analysis Services engine has a database
          holding all of the project's tables
-      5. sends a full TMSL refresh to that engine (a PBIP project has no
-         cached data, so visuals would otherwise be empty)
-      6. waits for visuals to render, then captures the screen
+      5. refreshes the data by clicking Desktop's own Home > Refresh button and
+         waits for the "Some of the tables have incomplete or no data." banner
+         to clear. A PBIP project has no cached data, so Desktop shows that
+         banner until its own refresh runs. If the button can't be used, it
+         falls back to a TMSL refresh sent straight to the engine (that loads
+         the data but leaves the banner up)
+      6. waits for visuals to render, closes Desktop's pop-ups (for example
+         "Optimize your report for mobile"), then captures the screen
       7. reads Desktop's UI Automation tree and fails the page if any visual
          shows an error such as "Can't display the visual"
       8. closes Desktop (politely first, so it can write its trace logs)
@@ -23,6 +28,10 @@
     screenshot, visible UI text and engine responses under <OutDir>/attempts.
     A page that never succeeds is saved as <page>-FAILED.png. Desktop's trace
     logs are copied to <OutDir>/traces at the end.
+
+    If -DaxQueryFile is given, the DAX queries in it (separated by blank
+    lines) are run once against the refreshed model and the results are saved
+    to <OutDir>/dax-results.txt, so tests can check the data itself.
 
 .NOTES
     Experimental. See CLAUDE_PLAN.md (section 2-C) for the history.
@@ -34,6 +43,9 @@ param(
     [int]$ModelTimeoutSeconds = 300,
     [int]$RenderWaitSeconds = 60,
     [int]$MaxAttempts = 2,
+    # Titles of Desktop pop-ups (teaching tips, banners) to close before each screenshot
+    [string[]]$PopupTitles = @("Optimize your report for mobile", "Collaborate and share"),
+    [string]$DaxQueryFile = "",
     [string]$PbiExe = "C:\Program Files\Microsoft Power BI Desktop\bin\PBIDesktop.exe"
 )
 
@@ -42,6 +54,20 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
+
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class PbiMouse {
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+    public static void Click(int x, int y) {
+        SetCursorPos(x, y);
+        mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);  // left down
+        mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);  // left up
+    }
+}
+"@
 
 # Text Power BI shows on a visual (or in a dialog) when something is wrong.
 $ErrorPatterns = @(
@@ -150,6 +176,49 @@ function Wait-ForModel([string]$Port, [int]$ExpectedTables, [int]$TimeoutSeconds
     throw "The model did not load $ExpectedTables tables within $TimeoutSeconds s (see $LogPath)"
 }
 
+$NoDataBanner = "Some of the tables have incomplete or no data."
+
+function Find-DesktopElement([string]$Name, $ControlType = $null) {
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    if ($ControlType) {
+        $condition = New-Object System.Windows.Automation.AndCondition($condition,
+            (New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty, $ControlType)))
+    }
+    foreach ($window in Get-DesktopWindows) {
+        $element = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($element) { return $element }
+    }
+    return $null
+}
+
+function Invoke-DesktopRefresh([int]$TimeoutSeconds, [string]$LogPath) {
+    # Click Home > Refresh and wait until Desktop's refresh dialog has closed
+    # and the "incomplete or no data" banner is gone. Returns $true on success.
+    $button = Find-DesktopElement "Refresh" ([System.Windows.Automation.ControlType]::Button)
+    if (-not $button) {
+        Add-Content -Path $LogPath -Value "Refresh button not found"
+        return $false
+    }
+    $how = Invoke-UiElement $button
+    Add-Content -Path $LogPath -Value "Refresh button $how at $(Get-Date -Format o)"
+    Start-Sleep -Seconds 5
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $dialog = @(Get-DesktopWindows | Where-Object {
+            try { $_.Current.Name -like "*Refresh*" } catch { $false } })
+        $banner = Find-DesktopElement $NoDataBanner
+        if ($dialog.Count -eq 0 -and -not $banner) {
+            Add-Content -Path $LogPath -Value "Refresh finished at $(Get-Date -Format o); banner cleared"
+            return $true
+        }
+        Start-Sleep -Seconds 5
+    }
+    Add-Content -Path $LogPath -Value "Refresh did not finish within $TimeoutSeconds s (dialog open: $($dialog.Count -gt 0), banner: $([bool]$banner))"
+    return $false
+}
+
 function Invoke-ModelRefresh([string]$Port, [string]$Database, [string]$LogPath) {
     $server = "localhost:$Port"
     Write-Host "Refreshing database $Database on $server"
@@ -176,6 +245,109 @@ function Get-PowerBIUiText([string]$Path) {
     return $names
 }
 
+function Find-PopupCloseButton($Label, $Window) {
+    # Walk up from the pop-up's title to the pop-up itself, then find its
+    # "Close" button. Stop before reaching anything nearly as wide as the
+    # window, so the title bar's Close (which would quit Desktop) is never used.
+    $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+    $windowWidth = $Window.Current.BoundingRectangle.Width
+    $nameCondition = New-Object System.Windows.Automation.OrCondition(
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Close")),
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Dismiss")))
+    # The close button is often the title's next sibling.
+    $sibling = $walker.GetNextSibling($Label)
+    for ($i = 1; $i -le 3 -and $null -ne $sibling; $i++) {
+        if ($sibling.Current.Name -in @("Close", "Dismiss")) { return $sibling }
+        $inner = $sibling.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCondition)
+        if ($inner) { return $inner }
+        $sibling = $walker.GetNextSibling($sibling)
+    }
+    $node = $Label
+    for ($level = 1; $level -le 5; $level++) {
+        $node = $walker.GetParent($node)
+        if ($null -eq $node) { return $null }
+        $rect = $node.Current.BoundingRectangle
+        if ($rect.Width -ge 0.8 * $windowWidth) { return $null }
+        $button = $node.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCondition)
+        if ($button) { return $button }
+    }
+    return $null
+}
+
+function Invoke-UiElement($Element) {
+    try {
+        $pattern = $Element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $pattern.Invoke()
+        return "invoked"
+    }
+    catch {
+        # Some web-content buttons don't expose Invoke; click their centre instead.
+        $rect = $Element.Current.BoundingRectangle
+        [PbiMouse]::Click([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2))
+        return "clicked"
+    }
+}
+
+function Close-Popups([string[]]$Titles, [string]$LogPath) {
+    # Close every pop-up whose title is in $Titles. Checks again after each
+    # round because closing one tip can reveal the next. Writes what it did
+    # (and anything left open, as "STILL OPEN: <title>") to $LogPath.
+    for ($round = 1; $round -le 3; $round++) {
+        $found = @()
+        foreach ($window in Get-DesktopWindows) {
+            foreach ($title in $Titles) {
+                $condition = New-Object System.Windows.Automation.PropertyCondition(
+                    [System.Windows.Automation.AutomationElement]::NameProperty, $title)
+                $label = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+                if (-not $label) { continue }
+                $found += $title
+                $button = Find-PopupCloseButton $label $window
+                if ($button) {
+                    $how = Invoke-UiElement $button
+                    Add-Content -Path $LogPath -Value "round ${round}: closed '$title' ($how)"
+                }
+                else {
+                    Add-Content -Path $LogPath -Value "round ${round}: no close button found for '$title'"
+                }
+            }
+        }
+        if ($found.Count -eq 0) {
+            Add-Content -Path $LogPath -Value "round ${round}: no pop-ups open"
+            return
+        }
+        Start-Sleep -Seconds 2
+    }
+    foreach ($window in Get-DesktopWindows) {
+        foreach ($title in $Titles) {
+            $condition = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $title)
+            if ($window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+                Add-Content -Path $LogPath -Value "STILL OPEN: $title"
+            }
+        }
+    }
+}
+
+function Invoke-DaxQueries([string]$Port, [string]$Database, [string]$QueryFile, [string]$OutPath) {
+    # Run each query in $QueryFile (queries are separated by blank lines;
+    # lines starting with // are comments) and save the raw results.
+    $text = Get-Content -Path $QueryFile -Raw
+    $queries = $text -split "(?:\r?\n){2,}" | ForEach-Object {
+        ($_ -split "\r?\n" | Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
+    } | Where-Object { $_.Trim() }
+    foreach ($query in $queries) {
+        Add-Content -Path $OutPath -Value "=== QUERY`n$($query.Trim())`n=== RESULT"
+        try {
+            $result = Invoke-ASCmd -Server "localhost:$Port" -Database $Database -Query $query
+            Add-Content -Path $OutPath -Value $result -Encoding utf8
+        }
+        catch {
+            Add-Content -Path $OutPath -Value "ERROR: $_"
+        }
+    }
+    Write-Host "Saved DAX results to $OutPath"
+}
+
 function Find-VisualErrors([string[]]$UiText) {
     $found = @()
     foreach ($pattern in $ErrorPatterns) {
@@ -191,6 +363,7 @@ $pagesJsonPath = Join-Path $projectDir "$reportName.Report\definition\pages\page
 $tablesDir = Join-Path $projectDir "$reportName.SemanticModel\definition\tables"
 $expectedTables = @(Get-ChildItem -Path $tablesDir -Filter *.tmdl -ErrorAction SilentlyContinue).Count
 $attemptsDir = Join-Path $OutDir "attempts"
+$daxResults = Join-Path $OutDir "dax-results.txt"
 New-Item -ItemType Directory -Force -Path $OutDir, $attemptsDir | Out-Null
 
 $pagesJson = Get-Content $pagesJsonPath -Raw | ConvertFrom-Json
@@ -213,8 +386,16 @@ foreach ($pageId in $pageIds) {
             $port = Wait-ForAsPort -Since $launchedAt -TimeoutSeconds $ModelTimeoutSeconds
             $db = Wait-ForModel -Port $port -ExpectedTables $expectedTables `
                 -TimeoutSeconds $ModelTimeoutSeconds -LogPath "$prefix-engine.txt"
-            Invoke-ModelRefresh -Port $port -Database $db -LogPath "$prefix-engine.txt"
+            if (-not (Invoke-DesktopRefresh -TimeoutSeconds $ModelTimeoutSeconds -LogPath "$prefix-refresh.txt")) {
+                Write-Warning "Desktop's Refresh didn't complete; falling back to a TMSL refresh"
+                Invoke-ModelRefresh -Port $port -Database $db -LogPath "$prefix-engine.txt"
+            }
+            if ($DaxQueryFile -and -not (Test-Path $daxResults)) {
+                Invoke-DaxQueries -Port $port -Database $db -QueryFile $DaxQueryFile -OutPath $daxResults
+            }
             Start-Sleep -Seconds $RenderWaitSeconds
+            Close-Popups -Titles $PopupTitles -LogPath "$prefix-popups.txt"
+            Start-Sleep -Seconds 3
             Save-Screenshot "$prefix.png"
             $uiText = Get-PowerBIUiText "$prefix-ui.txt"
             $visualErrors = Find-VisualErrors $uiText
@@ -223,6 +404,8 @@ foreach ($pageId in $pageIds) {
             }
             Copy-Item "$prefix.png" (Join-Path $OutDir "$pageId.png")
             Copy-Item "$prefix-ui.txt" (Join-Path $OutDir "$pageId-ui.txt")
+            Copy-Item "$prefix-popups.txt" (Join-Path $OutDir "$pageId-popups.txt")
+            Copy-Item "$prefix-refresh.txt" (Join-Path $OutDir "$pageId-refresh.txt") -ErrorAction SilentlyContinue
             $succeeded = $true
         }
         catch {

@@ -350,3 +350,266 @@ Then, once screenshots work:
   break it for Windows; rebuild it on your machine or delete it.
 - [ ] `CLAUDE.md` is still empty, as requested. Fill it in when you're ready (test
   commands, the known-bugs workflow, where plans live).
+
+---
+
+## Part 3: Follow-ups found after CI went green (commit 618ea60)
+
+Every workflow passed on 618ea60, including **Power BI Desktop screenshots**:
+all five pages opened, refreshed and rendered on the first attempt. Looking
+at the screenshots (artifact `dashboard-screenshots-618ea60…`, run
+50307998304) shows three problems no test catches yet. None of these are
+started.
+
+- [x] **27. Accented characters are garbled.** *(Done. `Csv.Document` now uses `Encoding=65001` (UTF-8), and `add_local_csv(..., encoding="utf-8")` accepts e.g. `"cp1252"` for older Windows files, reading with pandas and telling Power BI the matching code page. The blob CSV M code also uses 65001. Unit tests cover UTF-8, cp1252 and unknown encodings. A Desktop test checks "Franche-Comté" through a DAX query, because UI Automation can't read the report canvas (see 31).)*
+  Original report: "Franche-Comté" shows as
+  "Franche-ComtÃ©". `dataset_csv.py` writes `Csv.Document(..., Encoding=1252, ...)`,
+  but the CSVs are UTF-8.
+  - Proposed fix: write `Encoding=65001` (UTF-8), or detect the file's encoding
+    and allow an `encoding=` argument on `add_local_csv`.
+  - Test: a unit test asserting the partition's `Encoding=` matches the file;
+    a scenario with non-ASCII values; a check of the Desktop screenshot text
+    (`page3-ui.txt` lists the table cells).
+- [x] **28. The shape map isn't coloured until a season is clicked.** *(Option A done: `_Slicer` no longer writes the placeholder filter, so slicers open with nothing selected, and `add_slicer(..., default_value=...)` can preselect a real, escaped value. Unit tests cover no filter, `default_value`, escaping and the map's slicer. Options B and C are still open: with nothing selected, the bins are percentiles of county-season rows while counties are coloured by their all-season totals, so B is worth doing next.)*
+
+  **Why it happens.**
+  - `_Slicer` (`src/powerbpy/slicer.py`) always saves a filter in
+    `objects.general[0].properties.filter`. It is an `In` condition selecting a
+    single value: `'Click on any other button to get rid of this extra button'`.
+  - That value doesn't exist in the column, so when the report opens, the
+    slicer filters `wa_bigfoot_by_county` to **zero rows**. It shows up as the
+    dark extra box under the seasons.
+  - With no rows, `[Measure Value]` is blank, so `[Bin Assignment Measure]`
+    takes its `ISBLANK(...) → 0` branch. The map's conditional colour for 0 is
+    grey `#808080` (`shape_map.py` ~line 438), so every county is grey.
+  - The percentile measures are blank too, so each bin's bounds become
+    `blank` and `blank + 0.01` steps. That is exactly the legend in the
+    screenshot: `-0.01`, `0.02-0.03`, `0.04-0.05`, …
+  - Clicking a real season replaces the placeholder filter, so the rows come
+    back and the map colours normally.
+  - This affects **every** slicer made with `add_slicer`, not only the map's:
+    each one opens with everything it filters empty.
+  - The next Desktop run's `dax-results.txt` will confirm it. The queries in
+    `tests/desktop/data_checks.dax` compare the measures with no filter,
+    filtered to "Fall", and filtered to the placeholder value.
+
+  **Proposed source changes:**
+  - **A (recommended): drop the placeholder filter.**
+    - Remove the `"filter"` block from `_Slicer`'s `general` properties, so
+      slicers open with nothing selected (all data visible).
+    - Keep `strictSingleSelect`.
+    - Add an optional `default_value=None` argument to `Page.add_slicer`. When
+      given, write the same `In` filter with that real value (escaped with
+      `pbi_literal`), so a slicer can open on a chosen value.
+  - **B: make the percentiles correct when no season is selected.** With A
+    alone and nothing selected:
+    - the percentiles are taken over individual county-season rows
+      (`PERCENTILE.INC(table[count], p)`);
+    - but `[Measure Value]` sums all seasons for a county;
+    - so the bins and the coloured values disagree.
+
+    Compute the percentiles over the per-county values instead:
+    `PERCENTILEX.INC(ALL(table[location]), [Measure Value], p)`, wrapped in
+    the existing filter context. Make that change in `_add_bin_measures` and
+    `_generate_bin_ranges`. The map is then right for "all seasons" and for
+    any single season.
+  - **C: preselect a real season for the map.** `add_shape_map` passes
+    `default_value=<first value of filtering_var>` to `add_slicer`. This needs
+    the column's values, which are available from the dataset's DataFrame
+    (`dashboard.datasets`) for CSV tables. It's a smaller change than B, but
+    the map then always opens on one season.
+  - **Tests:**
+    - a unit test that a new slicer has no filter (or exactly the `default_value`);
+    - a `pbi_checks` check that any slicer filter value exists in the column
+      (for CSV-backed tables);
+    - a Desktop DAX check that `[Bin Assignment Measure]` is non-blank for at
+      least one county with no filter applied.
+
+- [x] **29. Desktop pop-ups cover the screenshots.** *(Done, waiting on a CI run to confirm. The workflow passes `-PopupTitles` to the script. Before each screenshot it finds each title with UI Automation and the pop-up's own Close/Dismiss button (a sibling, or inside a parent narrower than 80% of the window, so the title bar's Close is never used). It invokes the button, or clicks its centre as a fallback, retries for 3 rounds, and logs to `<page>-popups.txt`. `test_popups_were_closed` fails if any pop-up is still open.)*
+  Original report: "Optimize your report for
+  mobile" and "Collaborate and share" sit over the report.
+  - Proposed fix: in `screenshot_pbip_pages.ps1`, find those windows/panes with
+    UI Automation and invoke their close (✕) buttons before taking the
+    screenshot.
+  - If any pop-up is a first-run setting, turn it off first in Desktop's
+    `%LOCALAPPDATA%\Microsoft\Power BI Desktop\User.zip` options, or with a
+    registry policy, before launch.
+- [ ] **31. UI Automation can't see the report canvas.** *(Proposal; no changes yet.)*
+  Desktop's report is embedded WebView2 web content (`reportView.html`). The
+  UI text dump stops at its root, so the "Can't display the visual" scan never
+  sees what is drawn on the page.
+
+  **Proposed solution, in order of effort:**
+  1. **Turn on the web content's accessibility tree** (one line, try first).
+     - Before `Start-Process`, set
+       `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--force-renderer-accessibility"`.
+     - Chromium then exposes the DOM to UI Automation, so the existing
+       `Get-PowerBIUiText` scan should start seeing visual titles, table cells
+       and error placeholders.
+     - Verify: look for a table cell (e.g. "Contoso Store Alaska") in
+       `page3-ui.txt`. If it appears, add a Desktop test for it and keep the
+       error-pattern scan as is.
+  2. **If that isn't enough, read the DOM over the DevTools protocol.**
+     - Launch Desktop with
+       `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`.
+     - From Python (Playwright's `chromium.connect_over_cdp("http://localhost:9222")`),
+       find the `reportView.html` target and query it:
+       - `visual-container` elements, one per visual;
+       - their error placeholders (`.visualError`, "Can't display the visual");
+       - and the text of each visual.
+     - Write the results to `<page>-visuals.json` for a Desktop test to check.
+       This is what `pbidriver` does.
+     - It needs Playwright on the runner (`pip install playwright`; no browser
+       download, because it attaches to Desktop's WebView2).
+  3. Either way, keep the DAX checks. They test the data independently of how
+     it is drawn.
+- [x] **32. Desktop warns "Some of the tables have incomplete or no data."** *(Diagnosed; piece 1 done, piece 2 proposed.)*
+
+  **Why it happens.**
+  - A PBIP project keeps only the model's *definition* (TMDL). The data cache,
+    `<name>.SemanticModel/.pbi/cache.abf`, is written by Desktop when the
+    project is saved after a refresh, and powerbpy never creates it.
+    (`.pbi/cache.abf` is also git-ignored by Desktop's own `.gitignore`.)
+  - So on first open every table is empty, and Desktop shows the banner
+    until its own Refresh runs.
+  - The CI script used to refresh by sending TMSL straight to Desktop's engine.
+    That loads the data (the visuals draw), but Desktop's UI doesn't know a
+    refresh happened, so the banner stays.
+  - Clicking Refresh in Desktop runs the refresh through Desktop itself and
+    clears it, which matches what you saw.
+
+  **Piece 1, testing (done; waiting on a CI run to confirm).**
+  - `screenshot_pbip_pages.ps1` now clicks Desktop's own **Home > Refresh**
+    button (UI Automation).
+  - It waits until the refresh dialog has closed and the banner is gone, and
+    logs to `<page>-refresh.txt`.
+  - It falls back to the TMSL refresh only if the button can't be used.
+  - `test_no_incomplete_data_banner` fails if any page's UI text still shows
+    the banner. Screenshots and baselines are then taken from a fully
+    refreshed report.
+
+  **Piece 2, end users: open already refreshed (proposal).** Only Power BI's
+  engine can write `cache.abf`, so the data has to be loaded once by Power BI
+  Desktop, then saved. Options:
+  - **A (recommended): `Dashboard.refresh_with_desktop()` / `powerbpy refresh <folder>`.**
+    - A Windows-only helper that reuses the CI script's steps:
+      1. open the `.pbip` in Power BI Desktop;
+      2. wait for the model;
+      3. click Refresh and wait for it to finish;
+      4. save (`Ctrl+S` through UI Automation, or the Save button);
+      5. close.
+    - Desktop then writes `.pbi/cache.abf`, and the next open shows the data
+      with no banner.
+    - Ship the PowerShell logic inside the package (as package data) and call
+      it with `subprocess` from Python. Raise a clear error on non-Windows or
+      when Desktop isn't installed.
+    - Document that `cache.abf` should stay out of git, which Desktop's
+      `.gitignore` already handles.
+  - **B: produce a `.pbix` instead.** The same automation, but "Save as" a
+    `.pbix`, which always contains the data.
+    - Useful for sharing a finished report.
+    - Harder to automate, because it goes through a file dialog.
+  - **C: tell users.** Until A exists, add a line to the docs and to the
+    message printed after `Dashboard.create()`: *"Open the .pbip and click
+    Home > Refresh once, then save; the data will be cached from then on."*
+    No code risk; do it now regardless.
+  - (Not possible: there is no PBIP/TMDL setting that makes Desktop refresh
+    on open, and the TMSL route can't clear Desktop's banner.)
+- [ ] **30. Approve the first visual baselines.** After 29 is fixed, copy the
+  page PNGs from a passing run into `tests/visual_baselines/`, so the
+  regression test compares instead of skipping.
+
+
+---
+
+## Part 4: The committed `test_dashboard/` sample
+
+- [x] **Removed.** `git rm -r test_dashboard`, and `test_dashboard/` is ignored
+  again in `.gitignore`, so local builds and manual Desktop experiments
+  aren't committed. The assessment below is kept for the record.
+
+### CI changes possible now that the folder is gone (proposals; not made)
+
+None of these are required. Every workflow still works, because deleting a
+folder that doesn't exist is harmless. They are clean-ups:
+
+- [ ] **`tests.yml` (`build-test-dashboard` job):** drop `rm -rf test_dashboard`
+  and its comment.
+- [ ] **`validate-report.yml`:**
+  - drop `rm -rf test_dashboard` in `build`;
+  - the `built/test_dashboard` download path in `fab-inspector` and
+    `tabular-editor-bpa` was only a workaround and could go back to
+    `test_dashboard`. Keeping `built/` is also fine and protects against a
+    future committed copy.
+- [ ] **`pbi-desktop-screenshots.yml`:** drop the `Remove-Item` guard in "Build the
+  test dashboard".
+- [ ] **`pbi-service-export.yml`:** drop `rm -rf test_dashboard`.
+- [ ] **Guard against it coming back:** a short step in `pylint.yml` (or a pytest
+  test) that fails if `git ls-files test_dashboard` is non-empty, since a
+  stale committed copy confused CI before.
+- [ ] **One shared build step:** four workflows each build the dashboard.
+  - A reusable workflow (`.github/workflows/build-dashboard.yml`, `workflow_call`)
+    could build it once and upload `test-dashboard-<sha>`.
+  - The others then `needs:` it and download the artifact, so every job
+    checks the exact same files.
+  - Caveat: the Desktop job runs on Windows, and the CSV paths inside the
+    model are absolute. It must rebuild locally or rewrite the paths, so keep
+    its own build step.
+- [ ] **Docs:** the example code in
+  `docs/example_dashboards/Test Dashboard/Testing Dashboard.qmd` is unaffected.
+  Optionally add a line pointing readers to the `test-dashboard-<sha>` CI
+  artifact, or to running `python src/test_script_prod.py`, to get a copy.
+
+### Original assessment
+
+
+**Assessment: no. Nothing needs it.**
+
+| Possible use | Needs the committed folder? | Evidence |
+|---|---|---|
+| Tests | No | Every test builds its own dashboard in a temporary folder (`tests/conftest.py`, `tests/scenarios.py`). The golden copies live in `tests/snapshots/`. |
+| CI workflows | No | `tests.yml`, `validate-report.yml`, `pbi-desktop-screenshots.yml` and `pbi-service-export.yml` all delete it or build into another folder first. Two jobs had to work around it (`built/test_dashboard`), so it was getting in the way. |
+| Generated docs (Quarto) | No | The docs only mention `test_dashboard` as a name in example code (`docs/example_dashboards/Test Dashboard/Testing Dashboard.qmd`, `docs/reference/*.qmd`). Their images come from `docs/assets/images/`, and nothing links to the folder. `quartodoc` builds from `src/`. |
+| Package build | No | The wheel only includes `src/powerbpy`. |
+| Your manual workflow | Possibly | Its history ("premanual change", "post manual changes", "change fill color", January 2026) suggests you build it, edit it in Power BI Desktop, and diff to learn what Desktop writes. That needs a local folder, not a committed one. |
+
+**The case for deleting it (not done; your decision):**
+1. **It's stale and wrong.** It was built with the old code (pandas 2 era), so it
+   still has every bug fixed in Part 1: `ref table DataTable`, the model
+   `.platform` named `blank_template`, summing numeric columns, `Encoding=1252`,
+   and the placeholder slicer filter. Anyone opening it sees the old behaviour.
+2. **It can't be rebuilt reproducibly.** Its M code points at
+   `C:\Users\rshea\coding_projects\powerbpy\examples\data\…`, so it only refreshes
+   on your machine and publishes your local folder layout.
+3. **It duplicates the snapshots.** `tests/snapshots/full_test_dashboard/` is the
+   reviewed, normalised record of what the code generates, and it stays in step
+   with the code. The sample doesn't, so the two can disagree.
+4. **It adds CI workarounds and noise.** Every workflow has to delete it or avoid
+   it, and every regeneration produces a large diff of UUIDs.
+5. **Better sources exist.** CI already uploads a freshly built dashboard on
+   every push (`test-dashboard-<sha>` artifact from `tests.yml`), which anyone
+   can download and open.
+
+**If you'd rather keep a committed copy, ways to rebuild it automatically:**
+- **On the Windows runner:** a `workflow_dispatch` (or post-merge on `main`)
+  job on `windows-latest` that:
+  1. runs `python src/test_script_prod.py`;
+  2. optionally opens it in Power BI Desktop with the screenshot script so
+     Desktop normalises the files;
+  3. commits the result with `stefanzweifel/git-auto-commit-action`.
+
+  The paths would then be `D:\a\powerbpy\powerbpy\examples\data\…` (the runner's
+  checkout), which is no better than yours for other people.
+- **Portable paths (better):** add an option to `build_test_dashboard` that
+  writes the CSV path as a Power Query **parameter** (e.g. `DataFolder`) instead
+  of a hard-coded absolute path. Anyone opening the sample sets the parameter
+  once.
+  - This needs a small library feature: `add_local_csv(..., path_parameter="DataFolder")`
+    writes `File.Contents(DataFolder & "colony.csv")` and adds an `expression DataFolder`
+    to the model.
+
+**Suggested next step:**
+- Add `test_dashboard/` back to `.gitignore` (it's there, commented out, at line
+  189), so local builds and manual Desktop experiments stay out of git.
+- Delete the committed copy once you're happy that the CI artifact and
+  `tests/snapshots/` cover what you used it for.

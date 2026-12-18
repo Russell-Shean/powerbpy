@@ -186,7 +186,8 @@ cython_debug/
 docs/docs/**
 
 # user generated dashboards
-#test_dashboard/
+# Local builds of the test dashboard (CI uploads a fresh build as an artifact)
+test_dashboard/
 .Rproj.user
 
 # random R files

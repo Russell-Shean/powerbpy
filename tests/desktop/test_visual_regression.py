@@ -69,3 +69,48 @@ def test_page_matches_baseline(shot):
         f"{shot.name}: {ratio:.2%} of pixels changed (limit {MAX_DIFF_RATIO:.2%}); "
         f"see diffs/{shot.name} in the screenshots artifact"
     )
+
+
+def dax_results():
+    """Text of the DAX query results saved by the screenshot script."""
+    path = Path(SCREENSHOT_DIR) / "dax-results.txt"
+    if not path.exists():
+        pytest.skip("dax-results.txt was not produced (no -DaxQueryFile?)")
+    return path.read_text(encoding="utf-8-sig")
+
+
+def test_accented_text_survives_import():
+    """Store names with accents must not be garbled (bug 27: wrong CSV encoding).
+
+    The report canvas is web content that UI Automation can't read, so this
+    checks the model's data through a DAX query instead.
+    """
+    text = dax_results()
+    assert "Franche-Comté" in text
+    assert "ComtÃ" not in text
+
+
+def test_no_dax_query_failed():
+    """Every diagnostic DAX query in tests/desktop/data_checks.dax ran."""
+    assert "ERROR:" not in dax_results()
+
+
+def test_popups_were_closed():
+    """Every pop-up listed in the workflow was closed before its screenshot."""
+    logs = sorted(Path(SCREENSHOT_DIR).glob("*-popups.txt"))
+    if not logs:
+        pytest.skip("no pop-up logs were produced")
+    still_open = [f"{log.name}: {line}" for log in logs
+                  for line in log.read_text(encoding="utf-8-sig").splitlines()
+                  if line.startswith("STILL OPEN")]
+    assert not still_open, still_open
+
+
+def test_no_incomplete_data_banner():
+    """Desktop's own refresh ran, so its "incomplete or no data" banner is gone (issue 32)."""
+    pages = sorted(Path(SCREENSHOT_DIR).glob("page*-ui.txt"))
+    if not pages:
+        pytest.skip("no UI text was produced")
+    showing = [p.name for p in pages
+               if "Some of the tables have incomplete or no data." in p.read_text(encoding="utf-8-sig")]
+    assert not showing, f"the banner is still shown on {showing}"
