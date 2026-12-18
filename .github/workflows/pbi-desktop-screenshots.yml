@@ -71,6 +71,9 @@ jobs:
         # fails, the screenshots still run (with a TMSL refresh) and
         # test_pages_open_with_cached_data reports it.
         continue-on-error: true
+        env:
+          # On failure: a screenshot and Desktop's UI text, uploaded with the screenshots
+          POWERBPY_DIAGNOSTICS_DIR: screenshots/refresh-diagnostics
         run: python -c "from powerbpy import Dashboard; Dashboard.load('test_dashboard').refresh_with_desktop(timeout=900)"
 
       - name: Screenshot every page

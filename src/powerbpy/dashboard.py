@@ -399,7 +399,12 @@ class Dashboard:
             raise OSError("refresh_with_desktop() needs Windows, because it runs Power BI Desktop.")
 
         desktop = _find_power_bi_desktop(pbi_desktop_path)
-        powershell = shutil.which("powershell.exe") or shutil.which("powershell") or "powershell.exe"
+        # Windows PowerShell's fixed location (it ships with every Windows);
+        # fall back to the PATH lookup Windows does for a bare name.
+        powershell = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                                  "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+        if not os.path.isfile(powershell):
+            powershell = "powershell.exe"
         script = resources.files("powerbpy").joinpath("desktop_resources/refresh_and_save.ps1")
 
         with tempfile.TemporaryDirectory(prefix="powerbpy-refresh-", ignore_cleanup_errors=True) as temp_dir:
@@ -416,8 +421,10 @@ class Dashboard:
                     capture_output=True, text=True, timeout=int(timeout) + 120, check=False)
 
             if result.returncode != 0 or not os.path.isfile(copy_cache):
-                details = (result.stderr.strip() or result.stdout.strip())[-2000:]
-                raise RuntimeError(f"Power BI Desktop couldn't refresh and save the dashboard: {details}")
+                progress = result.stdout.strip()[-1500:]
+                reason = result.stderr.strip()[-1500:]
+                raise RuntimeError(f"Power BI Desktop couldn't refresh and save the dashboard: {reason}\n"
+                                   f"Steps completed:\n{progress}")
 
             os.makedirs(os.path.dirname(self.data_cache_path), exist_ok=True)
             shutil.copyfile(copy_cache, self.data_cache_path)

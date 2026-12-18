@@ -24,7 +24,8 @@
     Needs the SqlServer PowerShell module (Invoke-ASCmd):
         Install-Module SqlServer -Scope CurrentUser
     Exit code 0 when cache.abf was written; otherwise 1, with the reason on
-    stderr.
+    stderr. If the POWERBPY_DIAGNOSTICS_DIR environment variable names a
+    folder, a failure also saves a screenshot and Desktop's UI text there.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$PbipPath,
@@ -39,7 +40,7 @@ if (-not (Get-Module -ListAvailable SqlServer)) {
     exit 1
 }
 Import-Module SqlServer
-Add-Type -AssemblyName System.Windows.Forms, UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -114,6 +115,33 @@ function Find-SaveButton([System.Diagnostics.Process[]]$Desktops) {
     return $null
 }
 
+function Save-Diagnostics([System.Diagnostics.Process[]]$Desktops) {
+    $dir = $env:POWERBPY_DIAGNOSTICS_DIR
+    if (-not $dir) { return }
+    try {
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $bitmap = New-Object Drawing.Bitmap $bounds.Width, $bounds.Height
+        $graphics = [Drawing.Graphics]::FromImage($bitmap)
+        $graphics.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size)
+        $bitmap.Save((Join-Path $dir "refresh-failed.png"), [Drawing.Imaging.ImageFormat]::Png)
+        $graphics.Dispose(); $bitmap.Dispose()
+        $names = New-Object System.Collections.Generic.List[string]
+        $root = [Windows.Automation.AutomationElement]::RootElement
+        foreach ($desktop in $Desktops) {
+            $byProcess = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $desktop.Id)
+            foreach ($window in $root.FindAll([Windows.Automation.TreeScope]::Children, $byProcess)) {
+                $names.Add("=== WINDOW: $($window.Current.Name)")
+                foreach ($element in $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)) {
+                    try { if ($element.Current.Name) { $names.Add($element.Current.Name) } } catch { }
+                }
+            }
+        }
+        [IO.File]::WriteAllLines((Join-Path $dir "refresh-failed-ui.txt"), $names)
+    }
+    catch { Write-Step "Couldn't save diagnostics: $_" }
+}
+
 function Stop-OurDesktops([int[]]$Before) {
     $ours = Get-OurDesktops $Before
     foreach ($desktop in $ours) { try { $desktop.CloseMainWindow() | Out-Null } catch { } }
@@ -167,11 +195,13 @@ try {
     }
     if ($button) {
         $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Write-Step "Clicked Save"
     }
     else {
         foreach ($desktop in Get-OurDesktops $before) { [PowerBpyWindow]::SetForegroundWindow($desktop.MainWindowHandle) | Out-Null }
         Start-Sleep -Seconds 1
         [Windows.Forms.SendKeys]::SendWait("^s")
+        Write-Step "Save button not found; sent Ctrl+S"
     }
 
     # Wait for cache.abf to appear and stop changing.
@@ -188,6 +218,7 @@ try {
 }
 catch {
     [Console]::Error.WriteLine("$_")
+    Save-Diagnostics (Get-OurDesktops $before)
     Stop-OurDesktops $before
     exit 1
 }

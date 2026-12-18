@@ -565,6 +565,18 @@ started.
   self-reference. Hypothesis: clicking Refresh while Desktop is still evaluating
   queries after opening the project. Users who click Refresh later may never see
   it; CI no longer clicks the button. Reproduce locally before changing anything.
+  *(2026-12-19: not reproduced locally. 7 clicks on a cacheless project, each made
+  0 s after the model loaded (3 with Desktop on all 6 cores, 4 pinned to 1 core
+  to imitate the 2-4 core runner): all loaded data with no dialog. In CI it hit
+  pages 1 and 3 of the same run, not 2, 4 or 5. Web reports describe the same
+  thing: the error comes and goes on a first refresh, hits a different table
+  each time, and a second refresh works. Their workaround is turning off
+  "parallel loading of tables" (`parallelQueryLoading` in
+  `.pbi/editorSettings.json`). So far it looks like a Desktop mashup-engine race
+  and not a bug in powerbpy's M. Next, only if users report it: in CI, set
+  `parallelQueryLoading: false` on a copy and click Refresh on every page, to see
+  whether it stops. Low priority: refresh_with_desktop() uses TMSL, which has
+  never hit it.)*
 - [x] **30. Approve the first visual baselines.** *(Pages 1, 2, 4 and 5 approved from run 50330246051 (commit e8bce31). Page 3 is not: Desktop's cyclic reference dialog (issue 33) covers its table. Approve page 3 from the first clean run.)* After 29 is fixed, copy the
   page PNGs from a passing run into `tests/visual_baselines/`, so the
   regression test compares instead of skipping.

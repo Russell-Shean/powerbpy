@@ -389,7 +389,10 @@ Write-Host "Pages found: $($pageIds -join ', '); tables expected: $expectedTable
 $failures = @()
 foreach ($pageId in $pageIds) {
     $pagesJson.activePageName = $pageId
-    $pagesJson | ConvertTo-Json -Depth 10 | Set-Content -Path $pagesJsonPath -Encoding utf8
+    # Desktop rejects report files with a byte order mark, which Windows
+    # PowerShell 5.1's "Set-Content -Encoding utf8" writes; write without one.
+    [IO.File]::WriteAllText($pagesJsonPath, ($pagesJson | ConvertTo-Json -Depth 10),
+        (New-Object System.Text.UTF8Encoding($false)))
     $succeeded = $false
 
     for ($attempt = 1; $attempt -le $MaxAttempts -and -not $succeeded; $attempt++) {
