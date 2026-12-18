@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Ruff
-        uses: astral-sh/ruff-action@v4
+        uses: astral-sh/ruff-action@v4.1.0
 
   pylint:
     runs-on: ubuntu-latest

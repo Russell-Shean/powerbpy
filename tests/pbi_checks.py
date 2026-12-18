@@ -46,7 +46,7 @@ def project_parts(project):
 def report_definition_files(project):
     """Yield every JSON-like file in the report and model folders."""
     for path in sorted(Path(project).rglob("*")):
-        if not path.is_file() or path.suffix not in JSON_SUFFIXES:
+        if not path.is_file() or (path.suffix not in JSON_SUFFIXES and path.name != ".platform"):
             continue
         # Registered resources and themes are user data, not report definitions.
         if "StaticResources" in path.parts:

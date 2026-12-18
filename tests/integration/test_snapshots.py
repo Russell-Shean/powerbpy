@@ -25,7 +25,8 @@ from scenarios import SCENARIOS_BY_NAME
 
 SNAPSHOT_DIR = Path(__file__).resolve().parents[1] / "snapshots"
 SNAPSHOT_SCENARIOS = ["empty", "full_test_dashboard"]
-TEXT_SUFFIXES = {".json", ".tmdl", ".pbip", ".pbir", ".pbism", ".platform"}
+TEXT_SUFFIXES = {".json", ".tmdl", ".pbip", ".pbir", ".pbism"}
+TEXT_NAMES = {".platform", ".gitignore"}  # dotfiles have no suffix in pathlib
 UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 
@@ -50,7 +51,7 @@ def render_project(project):
         if "StaticResources" in path.parts:
             data = path.read_bytes().replace(b"\r\n", b"\n")
             files[rel] = f"<copied file, sha256 {hashlib.sha256(data).hexdigest()}>\n"
-        elif path.suffix in TEXT_SUFFIXES:
+        elif path.suffix in TEXT_SUFFIXES or path.name in TEXT_NAMES:
             files[rel] = normalise(path.read_text(encoding="utf-8-sig"), root)
         else:
             files[rel] = f"<binary file, {path.stat().st_size} bytes>\n"
