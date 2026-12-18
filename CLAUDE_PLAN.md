@@ -587,7 +587,14 @@ started.
     and for the UI text to settle instead of 60 s; Escape closes the tab's
     focus tooltip. Locally: all 5 pages in 100 s.
   - [x] Option 2: refresh_with_desktop() timeout 900 -> 300 s in CI; on failure
-    it saves a screenshot and UI text (POWERBPY_DIAGNOSTICS_DIR).
+    it saves a screenshot and UI text (POWERBPY_DIAGNOSTICS_DIR). Those showed
+    why it failed in CI: "Unable to save document. The project content path is
+    outside the Project directory". The runner's TEMP is an 8.3 short path
+    (C:\Users\RUNNER~1); Desktop expands it and refuses to save. Fixed with
+    os.path.realpath on the temp folder.
+  - Run 50382474889 (fb54181): screenshot step 3.3 min (was 14-22); all
+    baseline comparisons passed; whole run 16 min, of which 5.4 min was the
+    failed cache step.
   - [x] Option 3: run on pushes that touch src/, pyproject.toml, the script,
     the workflow, tests/desktop or the baselines, and by hand.
   - [-] Cache the installer (download is 10 s); self-hosted runner (unsafe on a

@@ -408,7 +408,11 @@ class Dashboard:
         script = resources.files("powerbpy").joinpath("desktop_resources/refresh_and_save.ps1")
 
         with tempfile.TemporaryDirectory(prefix="powerbpy-refresh-", ignore_cleanup_errors=True) as temp_dir:
-            copy_folder = os.path.join(temp_dir, self.report_name)
+            # TEMP can be an 8.3 short path (C:\Users\RUNNER~1\... on GitHub's
+            # runners). Desktop expands it, decides the project's files are
+            # "outside the Project directory" and refuses to save, so give it
+            # the long path.
+            copy_folder = os.path.join(os.path.realpath(temp_dir), self.report_name)
             shutil.copytree(self.project_folder_path, copy_folder, ignore=shutil.ignore_patterns("cache.abf"))
             copy_pbip = os.path.join(copy_folder, f"{self.report_name}.pbip")
             copy_cache = os.path.join(copy_folder, f"{self.report_name}.SemanticModel", ".pbi", "cache.abf")

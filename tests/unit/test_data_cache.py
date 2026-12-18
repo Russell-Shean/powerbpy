@@ -8,6 +8,7 @@ with Power BI Desktop replaced by a fake (the real thing runs in the
 
 # pylint: disable=missing-function-docstring, redefined-outer-name, unused-argument, protected-access, subprocess-run-check
 
+import os
 import subprocess
 import sys
 from importlib import resources
@@ -191,3 +192,22 @@ def test_refresh_script_ships_with_the_package():
     text = script.read_text(encoding="utf-8")
     assert "cache.abf" in text
     assert "Invoke-ASCmd" in text
+
+
+def test_refresh_gives_desktop_the_long_temp_path(dashboard, fake_desktop, monkeypatch):
+    """Desktop refuses to save a project opened through an 8.3 short path
+    (C:\\Users\\RUNNER~1\\... on GitHub's runners), so the path is expanded."""
+    expanded = []
+    real_realpath = os.path.realpath
+
+    def fake_realpath(path, *args, **kwargs):
+        expanded.append(path)
+        return real_realpath(path, *args, **kwargs)
+
+    monkeypatch.setattr(dashboard_module.os.path, "realpath", fake_realpath)
+    dashboard.refresh_with_desktop(pbi_desktop_path=fake_desktop["exe"])
+    args = fake_desktop["calls"][0]
+    pbip = args[args.index("-PbipPath") + 1]
+    temp_dirs = [path for path in expanded if "powerbpy-refresh-" in path]
+    assert temp_dirs
+    assert pbip.startswith(real_realpath(temp_dirs[0]))
