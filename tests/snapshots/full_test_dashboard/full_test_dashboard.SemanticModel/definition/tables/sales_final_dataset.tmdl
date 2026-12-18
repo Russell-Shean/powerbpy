@@ -1,0 +1,38 @@
+table sales_final_dataset
+	lineageTag: <UUID>
+
+	column 'Sales First 180 Days'
+		dataType: double
+		lineageTag: <UUID>
+		summarizeBy: sum
+		sourceColumn: Sales First 180 Days
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column 'Sales Last 180 Days'
+		dataType: double
+		lineageTag: <UUID>
+		summarizeBy: sum
+		sourceColumn: Sales Last 180 Days
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition sales_final_dataset = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents("<ROOT>\examples\data\sales_final_dataset.csv"),[Delimiter=",", Columns=5, Encoding=1252, QuoteStyle=QuoteStyle.None]),
+					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					#"Replaced Value" = Table.ReplaceValue(#"Promoted Headers","NA",null,Replacer.ReplaceValue,{"Name", "Sales First 180 Days", "Sales Last 180 Days", "Starting Size", "Ending Size"}),
+					#"Changed Type" = Table.TransformColumnTypes(#"Replaced Value",{  {"Sales First 180 Days", type number}, {"Sales Last 180 Days", type number}   })
+				in
+					#"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

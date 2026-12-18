@@ -4,6 +4,7 @@ import json
 
 from powerbpy.visual import _Visual
 
+
 class _SankyChart(_Visual):
     """A class representing sanky chart visuals"""
 

@@ -8,6 +8,7 @@ import json
 
 from powerbpy.visual import _Visual
 
+
 class _Card(_Visual):
     """A generic class for cards"""
 

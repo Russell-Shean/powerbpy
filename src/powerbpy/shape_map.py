@@ -1,11 +1,12 @@
 """ A subclass of the visual class, this represents a shapemap"""
 
-import os
 import json
+import os
 import shutil
 import uuid
 
 from powerbpy.visual import _Visual
+
 
 class _ShapeMap(_Visual):
     """ A subclass of the visual class, this represents a shapemap"""
@@ -535,7 +536,7 @@ class _ShapeMap(_Visual):
             #for i in enumerate(color_palette):
 
             # pylint: disable=consider-using-enumerate
-            for i in range(0, len(color_palette)):
+            for i in range(len(color_palette)):
 
                 # add text box legends for static maps
                 if static_bin_breaks is not None:
@@ -632,7 +633,7 @@ class _ShapeMap(_Visual):
         with open(dataset_file_path, 'a', encoding="utf-8") as file:
             file.write(f"\tmeasure 'Bin {bin_number} Range' =\n")
 
-            for i in range(0, bin_number):
+            for i in range(bin_number):
 
                 if i == 0:
                     file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i] * 100)} =  CALCULATE ( PERCENTILE.INC ({dataset_name}[{color_var}], {percentile_bin_breaks[i]} ), REMOVEFILTERS({dataset_name}[{location_var}]){filtering_dax} )\n')
@@ -641,7 +642,7 @@ class _ShapeMap(_Visual):
                 else:
                     file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i +1] * 100)} = CALCULATE ( PERCENTILE.INC ({dataset_name}[{color_var}], {percentile_bin_breaks[i+1]} ), REMOVEFILTERS({dataset_name}[{location_var}]){filtering_dax}  )\n')
 
-            for i in range(0,bin_number):
+            for i in range(bin_number):
 
                 if i == 0:
                     file.write(f'\t\t\tVAR bin{i +1}_LB = perc_{round(percentile_bin_breaks[i] * 100)}')
@@ -653,7 +654,7 @@ class _ShapeMap(_Visual):
 
             file.write("\t\t\tRETURN\n")
             file.write(f'\t\t\tbin{bin_number}_LB & "-" & bin{bin_number}_UB\n')
-            file.write(f'\t\tlineageTag: {str(uuid.uuid4())}\n')
+            file.write(f'\t\tlineageTag: {uuid.uuid4()!s}\n')
 
 
     # pylint: disable=too-many-arguments, pointless-string-statement
@@ -704,7 +705,7 @@ class _ShapeMap(_Visual):
             if (
                 not isinstance(data_filtering_condition, dict)
                 or len(data_filtering_condition) != 1
-                or not all(isinstance(k, str) for k in data_filtering_condition.keys())):
+                or not all(isinstance(k, str) for k in data_filtering_condition)):
 
                 raise TypeError(
                     "data_filtering_condition must be a dict with exactly one string key. "
@@ -736,7 +737,7 @@ class _ShapeMap(_Visual):
         with open(dataset_file_path, 'a', encoding="utf-8") as file:
             #file.write("\n\n --------------   Begin auto generated stuff -------------------\n\n")
             file.write(f"\tmeasure 'Measure Value' = CALCULATE ( SUM ( {dataset_name}[{color_var}]{filtering_dax} ))\n")
-            file.write(f'\t\tlineageTag: {str(uuid.uuid4())}\n')
+            file.write(f'\t\tlineageTag: {uuid.uuid4()!s}\n')
             file.write('\t\tannotation PBI_FormatHint = {"isGeneralNumber":true}\n\n')
 
             # Notes taken from the original DAX:
@@ -797,7 +798,7 @@ class _ShapeMap(_Visual):
             with only a few lines of code.....
 
             '''
-            for i in range(0, len(percentile_bin_breaks)):
+            for i in range(len(percentile_bin_breaks)):
                 if i == 0:
                     file.write(f'\t\t\tVAR bin{i + 1}_LB = perc_{round(percentile_bin_breaks[i] * 100)}\n')
                     file.write(f'\t\t\tVAR bin{i + 1}_UB = IF ( perc_{round(percentile_bin_breaks[i] * 100)} == perc_{round(percentile_bin_breaks[i + 1] * 100)}, bin{i +1}_LB + 0.01, perc_{round(percentile_bin_breaks[i + 1] * 100)})\n')
@@ -821,7 +822,7 @@ class _ShapeMap(_Visual):
             file.write("\t\t\t\t\tTRUE (),\n")
             file.write("\t\t\t\t\tISBLANK([Measure Value]), 0,\n")
 
-            for i in range(0, len(percentile_bin_breaks)):
+            for i in range(len(percentile_bin_breaks)):
 
                 # make sure we have n -1 bins
                 if i < (len(percentile_bin_breaks) -1):
@@ -837,7 +838,7 @@ class _ShapeMap(_Visual):
 
             file.write("\n\t\t\t\t)\n\t\t\t```\n")
             file.write("\t\tformatString: 0\n")
-            file.write(f"\t\tlineageTag: {str(uuid.uuid4())}\n\n")
+            file.write(f"\t\tlineageTag: {uuid.uuid4()!s}\n\n")
             '''
 
 
@@ -856,11 +857,11 @@ class _ShapeMap(_Visual):
             # Create an empty bin measure
             file.write("\tmeasure 'Empty Bin' =\n\n")
             file.write('\t\t\t"No Data"\n')
-            file.write(f"\t\tlineageTag: {str(uuid.uuid4())}\n\n")
+            file.write(f"\t\tlineageTag: {uuid.uuid4()!s}\n\n")
 
             # Create measures for percentiles
             for i in range(1, len(percentile_bin_breaks)):
                 file.write(f"\tmeasure '{round(percentile_bin_breaks[i] * 100)} percentile' = ```\n\n")
                 file.write(f'\t\t\t\tCALCULATE ( PERCENTILE.INC ({dataset_name}[{color_var}], {percentile_bin_breaks[i]} ), REMOVEFILTERS({dataset_name}[{location_var}]){filtering_dax}  )\n\t\t\t```\n')
-                file.write(f"\t\tlineageTag: {str(uuid.uuid4())}\n\n")
+                file.write(f"\t\tlineageTag: {uuid.uuid4()!s}\n\n")
                 file.write('\t\tannotation PBI_FormatHint = {"isGeneralNumber":true}\n\n')

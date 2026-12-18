@@ -1,0 +1,84 @@
+# OPTIONAL: deploys the test dashboard to a throwaway Fabric workspace, exports
+# every page as PNG through the Power BI Export To File API, checks the PNGs,
+# and deletes the workspace.
+#
+# Needs repository secrets (the job is skipped with a notice when any are missing):
+#   FABRIC_TENANT_ID, FABRIC_CLIENT_ID, FABRIC_CLIENT_SECRET  service principal
+#   FABRIC_CAPACITY_ID   a Premium, Embedded or Fabric (F SKU) capacity
+#                        (Premium Per User does not support Export To File)
+#
+# See .github/scripts/service_export.py for the data-refresh limitation.
+
+name: Power BI service export
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * *"   # nightly, 06:00 UTC
+
+concurrency:
+  group: pbi-service-export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FABRIC_TENANT_ID: ${{ secrets.FABRIC_TENANT_ID }}
+      FABRIC_CLIENT_ID: ${{ secrets.FABRIC_CLIENT_ID }}
+      FABRIC_CLIENT_SECRET: ${{ secrets.FABRIC_CLIENT_SECRET }}
+      FABRIC_CAPACITY_ID: ${{ secrets.FABRIC_CAPACITY_ID }}
+
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$FABRIC_TENANT_ID" ] || [ -z "$FABRIC_CLIENT_ID" ] || \
+             [ -z "$FABRIC_CLIENT_SECRET" ] || [ -z "$FABRIC_CAPACITY_ID" ]; then
+            echo "::notice::Fabric secrets are not configured; skipping the service export test."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.configured == 'true'
+
+      - uses: actions/setup-python@v7
+        if: steps.config.outputs.configured == 'true'
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[test]" fabric-cicd requests
+
+      - name: Build the test dashboard
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          rm -rf test_dashboard
+          python src/test_script_prod.py
+
+      - name: Deploy and export pages
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          python .github/scripts/service_export.py \
+            --project test_dashboard --out exported --capacity-id "$FABRIC_CAPACITY_ID"
+
+      - name: Check exported pages
+        if: steps.config.outputs.configured == 'true'
+        env:
+          PBI_EXPORT_DIR: exported
+          PBI_PROJECT_DIR: test_dashboard
+        run: pytest tests/service -m service
+
+      - name: Upload exported pages
+        if: always() && steps.config.outputs.configured == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: service-export-${{ github.sha }}
+          path: exported/
+          if-no-files-found: warn

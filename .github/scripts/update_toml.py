@@ -3,10 +3,9 @@
 
 
 
+import argparse
 import re
 import shutil
-
-import argparse
 
 # commandline args code modified from here: https://stackoverflow.com/a/42929351/16502170
 parser = argparse.ArgumentParser("Update semantic version in pyproject.toml file with the github release tag")
@@ -15,7 +14,7 @@ args = parser.parse_args()
 
 with open("./pyproject3.toml", "w", encoding="utf-8") as tmp:
     with open("./pyproject.toml", "r", encoding="utf-8") as file:
-        for line in file.readlines():
+        for line in file:
 
             # look for the version line and extract version
             version_match = re.search('(?<=version = ").*(?=")', line)

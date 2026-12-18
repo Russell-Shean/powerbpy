@@ -2,13 +2,11 @@
     You should never call this class directly, instead use the add_tmdl() method attached to the Dashboard class.
 '''
 
-import shutil
-import re
-import os
 import ast
-
 import json
-
+import os
+import re
+import shutil
 from importlib import resources
 
 
@@ -130,7 +128,7 @@ class _Tmdl:
         # to find that part that lists the order of the datasets
         with open(self.dashboard.temp_model_path, 'w', encoding="utf-8") as tmp:
             with open(self.dashboard.model_path, "r", encoding="utf-8") as file:
-                for line in file.readlines():
+                for line in file:
 
                     # check to see if the line is the one we want
                     m = re.search("(?<=annotation PBI_QueryOrder = ).*", line)

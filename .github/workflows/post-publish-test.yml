@@ -1,9 +1,11 @@
-# Test that the package on pypi correctly creates the testing dashboard
+# Test that the package on PyPI correctly creates the testing dashboard.
+# Run it by hand, or let python-publish.yml call it after each release.
 
 name: test pypi package
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 
 permissions:
@@ -30,10 +32,10 @@ jobs:
           curl -L -o examples/data/Taipei_skyline_at_sunset_20150607.jpg https://raw.githubusercontent.com/Russell-Shean/powerbpy/main/examples/data/Taipei_skyline_at_sunset_20150607.jpg
           curl -L -o examples/data/2019_53_WA_Counties9467365124727016.json https://raw.githubusercontent.com/Russell-Shean/powerbpy/main/examples/data/2019_53_WA_Counties9467365124727016.json
           
-          # production test script
+          # production test script (run as a program, it builds test_dashboard/)
           curl -L -o test_script_prod.py https://raw.githubusercontent.com/Russell-Shean/powerbpy/main/src/test_script_prod.py
       
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
     

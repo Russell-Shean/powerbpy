@@ -194,3 +194,11 @@ docs/docs/**
 
 # development files
 local_experiments/
+
+# test and CI outputs
+junit.xml
+screenshots/
+exported/
+fab-inspector-report/
+fab-inspector-*.log
+bpa.log

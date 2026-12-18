@@ -50,7 +50,7 @@ with open(INDEX_QMD_PATH, "w", encoding="utf-8") as new_file:
     # write the old file to the new file
     # after all the title stuff above
     with open(OG_REAMDE_PATH, "r", encoding="utf-8") as old_file:
-        for line in old_file.readlines():
+        for line in old_file:
 
             # Replace the code highlighting language
             line = line.replace("batchfile", "dosbat")

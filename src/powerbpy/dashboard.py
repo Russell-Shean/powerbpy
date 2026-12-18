@@ -1,13 +1,13 @@
 '''Use these methods to create new dashboard, load existing dashboards, add datasets to the dashboard, and get information about pages and measures'''
 
-import os
-import uuid
-import shutil
 import json
-
+import os
+import shutil
+import uuid
 from importlib import resources
 
-import pandas as pd # pylint: disable=import-error
+import pandas as pd  # pylint: disable=import-error
+
 
 class Dashboard:
     '''A python class used to model a Power BI dashboard project
@@ -398,7 +398,7 @@ class Dashboard:
         - Potential pitfalls: M needs full paths to load data. If the new dashboard doesn't have access to the same data as the old dashboard, the data copying may fail.
         '''
 
-        from powerbpy.dataset_tmdl  import _Tmdl
+        from powerbpy.dataset_tmdl import _Tmdl
 
         tmdl = _Tmdl(self,
                     data_path,
@@ -601,7 +601,7 @@ class Dashboard:
                                     buffer.append(stripped)
 
 
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - report the file and keep going
                     print(f"Error opening or reading file {item}: {e}")
 
         # Create DataFrame

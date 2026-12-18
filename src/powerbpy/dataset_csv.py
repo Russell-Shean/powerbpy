@@ -5,14 +5,14 @@
 
 import getpass
 import re
-import keyring # pylint: disable=import-error
 
-from azure.storage.filedatalake import DataLakeFileClient # pylint: disable=import-error
-from azure.identity import InteractiveBrowserCredential # pylint: disable=import-error
-
-import pandas as pd # pylint: disable=import-error
+import keyring  # pylint: disable=import-error
+import pandas as pd  # pylint: disable=import-error
+from azure.identity import InteractiveBrowserCredential  # pylint: disable=import-error
+from azure.storage.filedatalake import DataLakeFileClient  # pylint: disable=import-error
 
 from powerbpy.data_set import _DataSet
+
 
 class _LocalCsv(_DataSet):
 

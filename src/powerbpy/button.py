@@ -1,9 +1,10 @@
 """ A subset of the Visual class. This represents buttons"""
 
-import os
 import json
+import os
 
 from powerbpy.visual import _Visual
+
 
 class _Button(_Visual):
     """ A subset of the Visual class. This represents buttons"""
@@ -82,7 +83,7 @@ class _Button(_Visual):
                   background_color_alpha=background_color_alpha
                  )
 
-        
+
 
         # make sure they're not trying to make the button do two things at once
         if page_navigation_link is not None and url_link is not None:

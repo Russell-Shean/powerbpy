@@ -1,0 +1,78 @@
+{
+  "rules": [
+    {
+      "id": "POWERBPY_ENSURE_ALTTEXT",
+      "name": "Every visual has alt text",
+      "description": "powerbpy gives every visual alt text for screen readers. Adapted from Fab Inspector's ENSURE_ALTTEXT base rule (MIT), enabled and limited to real visuals (not visual groups).",
+      "disabled": false,
+      "logType": "error",
+      "part": "Pages",
+      "test": [
+        {
+          "map": [
+            {
+              "filter": [
+                { "part": "Visuals" },
+                {
+                  "and": [
+                    { "!!": [ { "var": "visual" } ] },
+                    { "!": [ { "in": [ { "var": "visual.visualType" }, [ "shape" ] ] } ] },
+                    {
+                      "none": [
+                        { "var": "visual.visualContainerObjects.general" },
+                        {
+                          "or": [
+                            { "!!": [ { "var": "properties.altText.expr.Aggregation" } ] },
+                            { "!=": [ { "var": "properties.altText.expr.Literal.Value" }, "''" ] }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            { "var": "name" }
+          ]
+        },
+        {},
+        []
+      ]
+    },
+    {
+      "id": "POWERBPY_VISUALS_INSIDE_PAGE",
+      "name": "Visuals fit inside the 1280x720 page",
+      "description": "Top-level visuals (not children of a group, whose positions are relative) must not extend past the page edges.",
+      "disabled": false,
+      "logType": "error",
+      "part": "Pages",
+      "test": [
+        {
+          "map": [
+            {
+              "filter": [
+                { "part": "Visuals" },
+                {
+                  "and": [
+                    { "!": [ { "var": "parentGroupName" } ] },
+                    {
+                      "or": [
+                        { "<": [ { "var": "position.x" }, 0 ] },
+                        { "<": [ { "var": "position.y" }, 0 ] },
+                        { ">": [ { "+": [ { "var": "position.x" }, { "var": "position.width" } ] }, 1280 ] },
+                        { ">": [ { "+": [ { "var": "position.y" }, { "var": "position.height" } ] }, 720 ] }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            { "var": "name" }
+          ]
+        },
+        {},
+        []
+      ]
+    }
+  ]
+}

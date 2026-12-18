@@ -1,0 +1,99 @@
+# EXPERIMENTAL: builds the test dashboard, opens it in Power BI Desktop on a
+# GitHub-hosted Windows runner, uploads a screenshot of every page, fails if
+# Desktop shows an error on any visual, and compares each page with the
+# approved images in tests/visual_baselines/.
+#
+# Microsoft does not officially support running Power BI Desktop on CI runners
+# (its docs recommend client Windows over Windows Server), so expect to tune
+# the wait times in the screenshot step.
+
+name: Power BI Desktop screenshots
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: pbi-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install powerbpy from this commit
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[test]"
+
+      - name: Build the test dashboard
+        shell: pwsh
+        run: |
+          # test_dashboard/ is committed to the repo, and Dashboard.create()
+          # refuses to overwrite an existing folder.
+          if (Test-Path test_dashboard) { Remove-Item -Recurse -Force test_dashboard }
+          python src/test_script_prod.py
+
+      - name: Set screen resolution to 1920x1080
+        shell: pwsh
+        run: |
+          # Power BI Desktop needs at least 1440x900.
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Install Power BI Desktop and the SqlServer module
+        shell: pwsh
+        run: |
+          # Prefer winget (current Microsoft release). PBIR projects need a
+          # recent Desktop build. Fall back to Chocolatey, which lags behind.
+          $installerArgs = "-quiet -norestart ACCEPT_EULA=1 DISABLE_UPDATE_NOTIFICATION=1 ENABLECXP=0"
+          if (Get-Command winget -ErrorAction SilentlyContinue) {
+            winget install --id Microsoft.PowerBI --exact --silent --scope machine `
+              --accept-package-agreements --accept-source-agreements --override $installerArgs
+          } else {
+            choco install powerbi -y --no-progress --install-arguments="$installerArgs"
+          }
+          $exe = "C:\Program Files\Microsoft Power BI Desktop\bin\PBIDesktop.exe"
+          if (-not (Test-Path $exe)) { throw "Power BI Desktop was not installed at $exe" }
+          Write-Host "Installed Power BI Desktop $((Get-Item $exe).VersionInfo.ProductVersion)"
+          # Provides Invoke-ASCmd, used to refresh the model inside Desktop
+          Install-Module SqlServer -Scope CurrentUser -Force -AllowClobber
+
+      - name: Screenshot every page
+        shell: pwsh
+        run: |
+          ./.github/scripts/screenshot_pbip_pages.ps1 `
+            -PbipPath test_dashboard/test_dashboard.pbip `
+            -OutDir screenshots
+
+      - name: Compare with approved screenshots
+        if: always()
+        env:
+          SCREENSHOT_DIR: screenshots
+          VISUAL_DIFF_MAX_RATIO: "0.01"
+        run: pytest tests/desktop -m desktop
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-screenshots-${{ github.sha }}
+          path: screenshots/
+          if-no-files-found: warn
+
+      - name: Upload generated dashboard
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-dashboard-${{ github.sha }}
+          path: test_dashboard/
+          include-hidden-files: true

@@ -1,0 +1,145 @@
+# Builds the test dashboard and runs two community validators on it:
+#   - Fab Inspector (successor to PBI Inspector) on the report (PBIR) files
+#   - Tabular Editor 2's Best Practice Analyzer on the semantic model (TMDL)
+# Neither tool needs Power BI Desktop.
+
+name: Validate report
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: validate-report-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FAB_INSPECTOR_VERSION: v4.3.0
+  TABULAR_EDITOR_VERSION: 2.29.0
+
+jobs:
+  build:
+    name: Build test dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Build the dashboard from this commit
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+          rm -rf test_dashboard
+          python src/test_script_prod.py
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: validated-dashboard
+          path: test_dashboard/
+          include-hidden-files: true   # keep the .platform files
+
+  fab-inspector:
+    name: Fab Inspector (report rules)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: validated-dashboard
+          path: test_dashboard
+
+      - name: Download Fab Inspector ${{ env.FAB_INSPECTOR_VERSION }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/fab-inspector"
+          curl -fsSL -o "$RUNNER_TEMP/fab-inspector.zip" \
+            "https://github.com/NatVanG/fab-inspector/releases/download/${FAB_INSPECTOR_VERSION}/linux-x64-FabInspCLI.zip"
+          unzip -q "$RUNNER_TEMP/fab-inspector.zip" -d "$RUNNER_TEMP/fab-inspector"
+          FI=$(find "$RUNNER_TEMP/fab-inspector" -type f -name fab-inspector | head -n 1)
+          chmod +x "$FI"
+          echo "FAB_INSPECTOR=$FI" >> "$GITHUB_ENV"
+          curl -fsSL -o "$RUNNER_TEMP/Base-rules.json" \
+            "https://raw.githubusercontent.com/NatVanG/fab-inspector/${FAB_INSPECTOR_VERSION}/Rules/Base-rules.json"
+
+      - name: Run base rules and powerbpy rules
+        shell: bash
+        run: |
+          status=0
+          for rules in "$RUNNER_TEMP/Base-rules.json" ".github/fab-inspector/powerbpy-rules.json"; do
+            name=$(basename "$rules" .json)
+            echo "::group::Fab Inspector: $name"
+            set +e
+            "$FAB_INSPECTOR" -fabricitem test_dashboard -rules "$rules" \
+              -formats "Console,GitHub,JSON,HTML" -output "fab-inspector-report/$name" \
+              -overwriteoutput true -verbose false 2>&1 | tee "fab-inspector-$name.log"
+            code=${PIPESTATUS[0]}
+            set -e
+            echo "::endgroup::"
+            # Fail on a non-zero exit code or on any error annotation.
+            if [ "$code" -ne 0 ] || grep -q '^::error' "fab-inspector-$name.log"; then
+              echo "::error::Fab Inspector reported errors for $name (exit code $code)"
+              status=1
+            fi
+          done
+          exit $status
+
+      - name: Upload Fab Inspector reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fab-inspector-report
+          path: |
+            fab-inspector-report/
+            fab-inspector-*.log
+          if-no-files-found: warn
+
+  tabular-editor-bpa:
+    name: Tabular Editor BPA (model rules)
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: validated-dashboard
+          path: test_dashboard
+
+      - name: Download Tabular Editor ${{ env.TABULAR_EDITOR_VERSION }} and BPA rules
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "TabularEditor"
+          $zip = Join-Path $env:RUNNER_TEMP "TabularEditor.zip"
+          Invoke-WebRequest -Uri "https://github.com/TabularEditor/TabularEditor/releases/download/$env:TABULAR_EDITOR_VERSION/TabularEditor.Portable.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $exe = Get-ChildItem -Path $dir -Recurse -Filter TabularEditor.exe | Select-Object -First 1
+          if (-not $exe) { throw "TabularEditor.exe not found in the download" }
+          "TABULAR_EDITOR=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/microsoft/Analysis-Services/master/BestPracticeRules/BPARules.json" `
+            -OutFile (Join-Path $env:RUNNER_TEMP "BPARules.json")
+
+      - name: Run Best Practice Analyzer
+        shell: pwsh
+        run: |
+          $model = (Resolve-Path "test_dashboard/test_dashboard.SemanticModel/definition").Path
+          $rules = Join-Path $env:RUNNER_TEMP "BPARules.json"
+          $log = Join-Path $env:RUNNER_TEMP "bpa.log"
+          # -A runs BPA with the given rules; -G prints GitHub annotations.
+          # Severity 3+ rule violations (and model load errors) set exit code 1.
+          $p = Start-Process -FilePath $env:TABULAR_EDITOR `
+            -ArgumentList "`"$model`" -A `"$rules`" -G" `
+            -NoNewWindow -Wait -PassThru -RedirectStandardOutput $log
+          Get-Content $log
+          Copy-Item $log bpa.log
+          if ($p.ExitCode -ne 0) { Write-Error "Best Practice Analyzer reported errors (exit code $($p.ExitCode))"; exit 1 }
+
+      - name: Upload BPA log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tabular-editor-bpa-log
+          path: bpa.log
+          if-no-files-found: warn

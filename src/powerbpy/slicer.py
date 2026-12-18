@@ -4,6 +4,7 @@ import json
 
 from powerbpy.visual import _Visual
 
+
 class _Slicer(_Visual):
     """A generic class for slicers"""
 

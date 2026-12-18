@@ -256,7 +256,7 @@ class _Page:
             This should be a valid id code for another Power BI visual. If supplied the current visual will be nested inside the parent group.
         alt_text : str
             Alternate text for the visualization can be provided as an argument. This is important for screen readers (accessibility) or if the visualization doesn't load properly.
-       
+
         Notes
         -----
         This function creates a new text box on a page.
@@ -410,7 +410,7 @@ class _Page:
         parent_group_id : str
             This should be a valid id code for another Power BI visual. If supplied the current visual will be nested inside the parent group.
         alt_text : str
-            Alternate text for the visualization can be provided as an argument. This is important for screen readers (accessibility) or if the visualization doesn't load properly.   
+            Alternate text for the visualization can be provided as an argument. This is important for screen readers (accessibility) or if the visualization doesn't load properly.
 
         Notes
         ------
@@ -774,7 +774,7 @@ class _Page:
         z_position : int
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
         parent_group_id : str
-            This should be a valid id code for another Power BI visual. If supplied the current visual will be nested inside the parent group.    
+            This should be a valid id code for another Power BI visual. If supplied the current visual will be nested inside the parent group.
         alt_text : str
             Alternate text for the visualization can be provided as an argument. This is important for screen readers (accessibility) or if the visualization doesn't load properly.
         '''
@@ -823,7 +823,46 @@ class _Page:
                  z_position = 6000,
                  parent_group_id = None,
                  alt_text="A shape"):
+        '''Add a shape (rectangle, oval, arrow, etc.) to the page
 
+        Parameters
+        ----------
+        visual_id: str
+            Please choose a unique id to use to identify the shape.
+        shape_type: str
+            The Power BI shape to draw, for example "rectangle", "oval", "arrow" or "triangle".
+        x_position: int
+            The x coordinate of the shape's top left corner. Origin is page's top left corner.
+        y_position: int
+            The y coordinate of the shape's top left corner. Origin is page's top left corner.
+        height: int
+            Height of the shape on the page
+        width: int
+            Width of the shape on the page
+        shape_rotation_angle: int
+            How many degrees to rotate the shape. Defaults to 0.
+        border_width: int
+            Width of the shape's outline. Defaults to 1.
+        border_color: str
+            Hex code for the outline color. Defaults to "#2323ba".
+        fill_color: str
+            Hex code for the fill color. Defaults to "#4A90E2".
+        fill_color_alpha: int
+            Transparency of the fill color, between 0 and 100. Defaults to None (opaque).
+        tab_order: int
+            The order which the screen reader reads different elements on the page. Defaults to -1001.
+        z_position: int
+            The z index for the visual. (Larger number means more to the front.) Defaults to 6000.
+        parent_group_id: str
+            Optional id of a visual group to put the shape in.
+        alt_text: str
+            Alternate text for screen readers. Defaults to "A shape".
+
+        Returns
+        -------
+        _Shape
+            The shape that was added to the page.
+        '''
 
         from powerbpy.shape import _Shape
 
@@ -848,5 +887,3 @@ class _Page:
 
         self.visuals.append(shape)
         return shape
-
-        

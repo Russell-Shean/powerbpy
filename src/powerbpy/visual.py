@@ -2,6 +2,7 @@
 
 import os
 
+
 class _Visual:
 
     '''A generic class for Power BI visuals. Used as a base class for all subtypes of visuals'''
@@ -11,6 +12,8 @@ class _Visual:
     # pylint: disable=too-many-instance-attributes
     # pylint: disable=too-many-arguments
     # pylint: disable=import-outside-toplevel
+    # pylint: disable=too-many-branches
+    # pylint: disable=too-many-statements
 
     def __init__(self,
                  page,
@@ -191,7 +194,7 @@ class _Visual:
                                 }
                             }
                         }
-                        
+
                     }
                 })
 
@@ -240,7 +243,7 @@ class _Visual:
                 "color": {
                   "expr": {
                      "Literal": {
-                                            "Value": f"'#3086C3'"
+                                            "Value": "'#3086C3'"
                                         }
                   }
                 }
@@ -257,14 +260,14 @@ class _Visual:
                                           },
           "selector": {
             "id": "default"
-          }   
+          }
                                           }
-                                          ] 
-        
-        
+                                          ]
+
+
         if self.fill_color is not None:
 
-            # add a fill argument only if fill_color is provided 
+            # add a fill argument only if fill_color is provided
             for obj in self.visual_json["visual"]["objects"]["fill"]:
 
 
@@ -278,14 +281,14 @@ class _Visual:
                 if "transparency" in bg_obj.get("properties", {}):
                     bg_obj["properties"]["transparency"]["expr"]["Literal"]["Value"] = f"{fill_color_alpha}D"
 
-        
+
 
         # Border
         if (self.border_color is not None) or (self.border_width is not None):
             print(f"visual id:{self.visual_id}\nborder color: {self.border_color}\nborder_width: {self.border_width}")
             self.visual_json["visual"]["objects"]["outline"] =  [
-                        { 
-                            "properties": { 
+                        {
+                            "properties": {
 
 
                                  "lineColor": {
@@ -294,7 +297,7 @@ class _Visual:
                                             "expr": {
 
                                                 "Literal": {
-                                            "Value": f"'#2323ba'"
+                                            "Value": "'#2323ba'"
                                         }
 
                                             }
@@ -302,14 +305,14 @@ class _Visual:
                                             }
                                             },
 
-                                "weight": { 
+                                "weight": {
                                     "expr": {
                                         "Literal": {
                                             "Value": "1D"
                                             }
                                             }
                                             }
-                                            
+
 
                                             },
 
@@ -322,7 +325,7 @@ class _Visual:
  ]
 
 
-        
+
 
 
         # Border width
@@ -342,7 +345,7 @@ class _Visual:
                     obj["properties"]["lineColor"]["solid"]["color"]["expr"]["Literal"]["Value"] = f"'{self.border_color}'"
 
 
-                
+
 
 
 

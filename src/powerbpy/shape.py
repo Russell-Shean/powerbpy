@@ -4,6 +4,7 @@ import json
 
 from powerbpy.visual import _Visual
 
+
 class _Shape(_Visual):
     """This class is for shapes such as arrows that you can add to a page"""
 
@@ -16,7 +17,7 @@ class _Shape(_Visual):
                  page,
                  *,
                          visual_id,
-                         shape_type, 
+                         shape_type,
                             x_position,
                             y_position,
                             height,
@@ -39,12 +40,12 @@ class _Shape(_Visual):
         ----------
         visual_id: str
             Please choose a unique id to use to identify the shape. PBI defaults to using a UUID, but it'd probably be easier if you choose your own id.
-        shape_type : str      
+        shape_type : str
             The type of shape you want to put on the page. For example an arrow would be "arrow".
         shape_rotation_angle : str
             The angle that you want to rotate the shape by. Defaults to 0, or no rotation.
         fill_color : str
-            The hex code of the color that you want to use to fill the shape. 
+            The hex code of the color that you want to use to fill the shape.
         fill_color_alpha : int
             The transparency of the fill color. Must be a whole integer between 1 and 100. Defaults to 0, (100% not transparent).
         border_width : int
@@ -64,7 +65,7 @@ class _Shape(_Visual):
         z_position : int
             The z index for the visual. (Larger number means more to the front, smaller number means more to the back). Defaults to 6000.
         parent_group_id : str
-            This should be a valid id code for another Power BI visual. If supplied the current visual will be nested inside the parent group.  
+            This should be a valid id code for another Power BI visual. If supplied the current visual will be nested inside the parent group.
         '''
 
         self.page = page

@@ -34,8 +34,7 @@ def add_html_title(og_path, title):
 
 
         with open(og_path, "r", encoding="utf-8") as old_file:
-            for line in old_file.readlines():
-                new_file.write(line)
+            new_file.writelines(old_file.readlines())
 
 
     shutil.move(temp_path, og_path)

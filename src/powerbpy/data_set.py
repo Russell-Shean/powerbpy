@@ -1,13 +1,14 @@
 ''' A generic class representing datasets. Currently it is called by local and blob csv files, but not TMDL datasets'''
 
-import os
-import uuid
+import ast
 import json
+import os
 import re
 import shutil
-import ast
+import uuid
 
-import pandas as pd # pylint: disable=import-error
+import pandas as pd  # pylint: disable=import-error
+
 
 class _DataSet:
 
@@ -93,7 +94,7 @@ class _DataSet:
         # to find that part that lists the order of the datasets
         with open(self.dashboard.temp_model_path, 'w', encoding="utf-8") as tmp:
             with open(self.dashboard.model_path, "r", encoding="utf-8") as file:
-                for line in file.readlines():
+                for line in file:
 
                     # check to see if the line is the one we want
                     m = re.search("(?<=annotation PBI_QueryOrder = ).*", line)

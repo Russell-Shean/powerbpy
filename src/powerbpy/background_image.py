@@ -3,9 +3,10 @@
     See add_background_image() for more details.
 '''
 
+import json
 import os
 import shutil
-import json
+
 
 class _BackgroundImage:
 
