@@ -370,7 +370,7 @@ started.
   - Test: a unit test asserting the partition's `Encoding=` matches the file;
     a scenario with non-ASCII values; a check of the Desktop screenshot text
     (`page3-ui.txt` lists the table cells).
-- [x] **28. The shape map isn't coloured until a season is clicked.** *(Option A done: `_Slicer` no longer writes the placeholder filter, so slicers open with nothing selected, and `add_slicer(..., default_value=...)` can preselect a real, escaped value. Unit tests cover no filter, `default_value`, escaping and the map's slicer. Options B and C are still open: with nothing selected, the bins are percentiles of county-season rows while counties are coloured by their all-season totals, so B is worth doing next.)*
+- [x] **28. The shape map isn't coloured until a season is clicked.** *(Option A done: `_Slicer` no longer writes the placeholder filter, so slicers open with nothing selected, and `add_slicer(..., default_value=...)` can preselect a real, escaped value. Unit tests cover no filter, `default_value`, escaping and the map's slicer. Confirmed in CI run 50315488345: the map opens coloured. Its DAX results: no filter gives Measure Value 601; season \"Fall\" gives 167 with Bin 1 Range \"1-1.4\" (the map's legend); the old placeholder value gives a blank Measure Value and Bin 1 Range \"-0.01\" (the old grey-map legend). Because the slicer is single-select, Power BI selects its first value (\"Fall\") on open, so the map opens on one season, which keeps the bins consistent. Option B is still worth doing for anyone who turns single-select off; option C is no longer needed.)*
 
   **Why it happens.**
   - `_Slicer` (`src/powerbpy/slicer.py`) always saves a filter in
@@ -478,7 +478,12 @@ started.
   - Clicking Refresh in Desktop runs the refresh through Desktop itself and
     clears it, which matches what you saw.
 
-  **Piece 1, testing (done; waiting on a CI run to confirm).**
+  **Piece 1, testing (done; first attempt fixed, waiting on CI).**
+  - First CI run (50315488345): the script found and clicked a `Refresh`
+    element, but it was the split button's drop-down half. It opened the
+    "Schema and data / Schema / Data" menu, so no refresh ran and the banner
+    stayed (the check caught it). The script now picks "Schema and data"
+    (or the "Data" menu item) when that menu opens.
   - `screenshot_pbip_pages.ps1` now clicks Desktop's own **Home > Refresh**
     button (UI Automation).
   - It waits until the refresh dialog has closed and the banner is gone, and

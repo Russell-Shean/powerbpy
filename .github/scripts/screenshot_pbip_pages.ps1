@@ -203,6 +203,18 @@ function Invoke-DesktopRefresh([int]$TimeoutSeconds, [string]$LogPath) {
     }
     $how = Invoke-UiElement $button
     Add-Content -Path $LogPath -Value "Refresh button $how at $(Get-Date -Format o)"
+    Start-Sleep -Seconds 2
+    # Home > Refresh is a split button: the element UI Automation finds can be
+    # the drop-down half, which opens "Schema and data / Schema / Data"
+    # instead of refreshing. If that menu is open, pick an item from it.
+    $menuItem = Find-DesktopElement "Schema and data"
+    if (-not $menuItem) {
+        $menuItem = Find-DesktopElement "Data" ([System.Windows.Automation.ControlType]::MenuItem)
+    }
+    if ($menuItem) {
+        $how = Invoke-UiElement $menuItem
+        Add-Content -Path $LogPath -Value "Refresh menu item '$($menuItem.Current.Name)' $how at $(Get-Date -Format o)"
+    }
     Start-Sleep -Seconds 5
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
