@@ -107,10 +107,15 @@ def test_popups_were_closed():
 
 
 def test_no_incomplete_data_banner():
-    """Desktop's own refresh ran, so its "incomplete or no data" banner is gone (issue 32)."""
-    pages = sorted(Path(SCREENSHOT_DIR).glob("page*-ui.txt"))
-    if not pages:
-        pytest.skip("no UI text was produced")
-    showing = [p.name for p in pages
-               if "Some of the tables have incomplete or no data." in p.read_text(encoding="utf-8-sig")]
-    assert not showing, f"the banner is still shown on {showing}"
+    """Desktop's own refresh ran, so its "incomplete or no data" banner isn't on screen (issue 32).
+
+    The banner's text also exists, hidden, in every view's screen-reader text,
+    so the screenshot script records only copies that are visible, as
+    "VISIBLE BANNER at screenshot" in <page>-refresh.txt.
+    """
+    logs = sorted(Path(SCREENSHOT_DIR).glob("page*-refresh.txt"))
+    if not logs:
+        pytest.skip("no refresh logs were produced")
+    showing = [log.name for log in logs
+               if "VISIBLE BANNER at screenshot" in log.read_text(encoding="utf-8-sig")]
+    assert not showing, f"the banner is on screen in {showing}"

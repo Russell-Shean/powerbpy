@@ -193,9 +193,35 @@ function Find-DesktopElement([string]$Name, $ControlType = $null) {
     return $null
 }
 
+function Find-VisibleBanner([string]$LogPath = "") {
+    # The banner's text is also present, hidden, in every view's screen-reader
+    # text, so only count copies that are actually on screen. With -LogPath,
+    # record every copy's properties for debugging.
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $NoDataBanner)
+    $visible = $null
+    foreach ($window in Get-DesktopWindows) {
+        foreach ($element in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+            try {
+                $info = $element.Current
+                $rect = $info.BoundingRectangle
+                $onScreen = (-not $info.IsOffscreen) -and $rect.Width -gt 0 -and $rect.Height -gt 0
+                if ($LogPath) {
+                    Add-Content -Path $LogPath -Value ("banner copy: type={0} id='{1}' class='{2}' offscreen={3} rect={4}" -f `
+                        $info.ControlType.ProgrammaticName, $info.AutomationId, $info.ClassName, $info.IsOffscreen, $rect)
+                }
+                if ($onScreen -and -not $visible) { $visible = $element }
+            } catch { }
+        }
+    }
+    return $visible
+}
+
 function Invoke-DesktopRefresh([int]$TimeoutSeconds, [string]$LogPath) {
     # Click Home > Refresh and wait until Desktop's refresh dialog has closed
     # and the "incomplete or no data" banner is gone. Returns $true on success.
+    Add-Content -Path $LogPath -Value "--- banner before refresh"
+    Find-VisibleBanner -LogPath $LogPath | Out-Null
     $button = Find-DesktopElement "Refresh" ([System.Windows.Automation.ControlType]::Button)
     if (-not $button) {
         Add-Content -Path $LogPath -Value "Refresh button not found"
@@ -203,30 +229,38 @@ function Invoke-DesktopRefresh([int]$TimeoutSeconds, [string]$LogPath) {
     }
     $how = Invoke-UiElement $button
     Add-Content -Path $LogPath -Value "Refresh button $how at $(Get-Date -Format o)"
-    Start-Sleep -Seconds 2
     # Home > Refresh is a split button: the element UI Automation finds can be
     # the drop-down half, which opens "Schema and data / Schema / Data"
-    # instead of refreshing. If that menu is open, pick an item from it.
-    $menuItem = Find-DesktopElement "Schema and data"
-    if (-not $menuItem) {
-        $menuItem = Find-DesktopElement "Data" ([System.Windows.Automation.ControlType]::MenuItem)
+    # instead of refreshing. Wait up to 10 s for that menu and pick an item.
+    $menuItem = $null
+    for ($i = 0; $i -lt 10 -and -not $menuItem; $i++) {
+        Start-Sleep -Seconds 1
+        $menuItem = Find-DesktopElement "Schema and data"
+        if (-not $menuItem) {
+            $menuItem = Find-DesktopElement "Data" ([System.Windows.Automation.ControlType]::MenuItem)
+        }
     }
     if ($menuItem) {
         $how = Invoke-UiElement $menuItem
         Add-Content -Path $LogPath -Value "Refresh menu item '$($menuItem.Current.Name)' $how at $(Get-Date -Format o)"
     }
-    Start-Sleep -Seconds 5
+    # Give the refresh time to start before checking whether it has finished
+    Start-Sleep -Seconds 15
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         $dialog = @(Get-DesktopWindows | Where-Object {
             try { $_.Current.Name -like "*Refresh*" } catch { $false } })
-        $banner = Find-DesktopElement $NoDataBanner
+        $banner = Find-VisibleBanner
         if ($dialog.Count -eq 0 -and -not $banner) {
-            Add-Content -Path $LogPath -Value "Refresh finished at $(Get-Date -Format o); banner cleared"
+            Add-Content -Path $LogPath -Value "Refresh finished at $(Get-Date -Format o); no visible banner"
+            Add-Content -Path $LogPath -Value "--- banner after refresh"
+            Find-VisibleBanner -LogPath $LogPath | Out-Null
             return $true
         }
         Start-Sleep -Seconds 5
     }
+    Add-Content -Path $LogPath -Value "--- banner at timeout"
+    Find-VisibleBanner -LogPath $LogPath | Out-Null
     Add-Content -Path $LogPath -Value "Refresh did not finish within $TimeoutSeconds s (dialog open: $($dialog.Count -gt 0), banner: $([bool]$banner))"
     return $false
 }
@@ -410,6 +444,7 @@ foreach ($pageId in $pageIds) {
             Start-Sleep -Seconds 3
             Save-Screenshot "$prefix.png"
             $uiText = Get-PowerBIUiText "$prefix-ui.txt"
+            if (Find-VisibleBanner) { Add-Content -Path "$prefix-refresh.txt" -Value "VISIBLE BANNER at screenshot" }
             $visualErrors = Find-VisualErrors $uiText
             if ($visualErrors) {
                 throw "Power BI shows errors on ${pageId}: $($visualErrors -join ' | ')"
