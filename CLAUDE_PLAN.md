@@ -577,6 +577,22 @@ started.
   `parallelQueryLoading: false` on a copy and click Refresh on every page, to see
   whether it stops. Low priority: refresh_with_desktop() uses TMSL, which has
   never hit it.)*
+- [x] **34. Make the Desktop workflow faster (it took 29-37 minutes).**
+  Timings: install Desktop ~5.5 min (the installer, not the download, so
+  caching it doesn't help); screenshots 14-22 min because Desktop was
+  relaunched for every page (60 s fixed render wait + ~25 s shutdown, plus
+  failed-refresh timeouts); refresh_with_desktop() hit its 900 s timeout once.
+  - [x] Option 1: one Desktop session; select each page's tab through UI
+    Automation (TabItem, SelectionItemPattern); wait for the page's ready text
+    and for the UI text to settle instead of 60 s; Escape closes the tab's
+    focus tooltip. Locally: all 5 pages in 100 s.
+  - [x] Option 2: refresh_with_desktop() timeout 900 -> 300 s in CI; on failure
+    it saves a screenshot and UI text (POWERBPY_DIAGNOSTICS_DIR).
+  - [x] Option 3: run on pushes that touch src/, pyproject.toml, the script,
+    the workflow, tests/desktop or the baselines, and by hand.
+  - [-] Cache the installer (download is 10 s); self-hosted runner (unsafe on a
+    public repo); matrix per page (5x the minutes). Larger runner with a custom
+    image: paid; revisit if ~10 min is still too long.
 - [x] **30. Approve the first visual baselines.** *(Pages 1, 2, 4 and 5 approved from run 50330246051 (commit e8bce31). Page 3 is not: Desktop's cyclic reference dialog (issue 33) covers its table. Approve page 3 from the first clean run.)* After 29 is fixed, copy the
   page PNGs from a passing run into `tests/visual_baselines/`, so the
   regression test compares instead of skipping.

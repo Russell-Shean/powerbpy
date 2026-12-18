@@ -1,53 +1,62 @@
 <#
 .SYNOPSIS
-    Opens a .pbip project in Power BI Desktop once per report page and saves a
-    full-screen PNG of each page.
+    Opens a .pbip project in Power BI Desktop once and saves a full-screen PNG
+    of each report page.
 
 .DESCRIPTION
-    Power BI Desktop has no command-line way to switch pages, so this script
-    uses the fact that Desktop opens a PBIR report on the page named in
-    pages.json -> activePageName. For each page it:
-      1. sets activePageName to that page
-      2. launches Power BI Desktop on the .pbip file
-      3. waits until a Desktop window title shows the report name (the
+    One Desktop session serves every page:
+      1. sets pages.json -> activePageName to the first page and launches
+         Power BI Desktop on the .pbip file
+      2. waits until a Desktop window title shows the report name (the
          project has opened, not just the splash screen or "Untitled")
-      4. waits until Desktop's local Analysis Services engine has a database
+      3. waits until Desktop's local Analysis Services engine has a database
          holding all of the project's tables
-      5. checks that every table already has rows (COUNTROWS through the
+      4. checks that every table already has rows (COUNTROWS through the
          engine). The workflow runs Dashboard.refresh_with_desktop() first, so
          the project has a data cache (.pbi/cache.abf) and opens with data;
          "data loaded from cache on open" is logged. If a table is empty, it
          falls back to a TMSL refresh sent straight to the engine and logs
          "NO DATA ON OPEN"
-      6. waits for visuals to render, closes Desktop's pop-ups (for example
-         "Optimize your report for mobile"), then captures the screen
-      7. reads Desktop's UI Automation tree (it includes the report canvas:
-         visual titles, table cells, legends) and fails the page if it shows
-         an error such as "Can't display the visual" or a blocked query
-      8. records whether Desktop announced its "incomplete or no data"
-         banner (see Get-BannerAnnouncements)
-      9. closes Desktop (politely first, so it can write its trace logs)
-    Each page gets up to $MaxAttempts attempts. Every attempt saves its
-    screenshot, visible UI text and engine responses under <OutDir>/attempts.
-    A page that never succeeds is saved as <page>-FAILED.png. Desktop's trace
-    logs are copied to <OutDir>/traces at the end.
+      5. for each page: selects its tab in Desktop's page tab bar (UI
+         Automation, by the page's display name), waits until the page has
+         drawn (its -PageReadyText is on the canvas, if given, and the UI
+         text has stopped changing), closes Desktop's pop-ups, captures the
+         screen, reads Desktop's UI Automation tree (visual titles, table
+         cells, legends) and fails the page if it shows an error such as
+         "Can't display the visual" or a blocked query, and records whether
+         Desktop announced its "incomplete or no data" banner (see
+         Get-BannerAnnouncements)
+      6. closes Desktop (politely first, so it can write its trace logs)
+    A page that fails is tried again in the same session. If the session
+    itself fails (Desktop doesn't open, the model doesn't load), a new session
+    is started, up to $MaxAttempts sessions, for the pages still missing.
+    Every attempt saves its screenshot and visible UI text under
+    <OutDir>/attempts; a page that never succeeds is saved as
+    <page>-FAILED.png. Desktop's trace logs are copied to <OutDir>/traces.
 
     If -DaxQueryFile is given, the DAX queries in it (separated by blank
-    lines) are run once against the refreshed model and the results are saved
+    lines) are run once against the loaded model and the results are saved
     to <OutDir>/dax-results.txt, so tests can check the data itself.
 
 .NOTES
-    Experimental. See CLAUDE_PLAN.md (section 2-C and issues 29-32) for the history.
+    Experimental. See CLAUDE_PLAN.md (section 2-C and issues 29-33) for the
+    history. Switching tabs in one session replaced relaunching Desktop for
+    every page, which took 3-4 minutes a page.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$PbipPath,
     [Parameter(Mandatory = $true)][string]$OutDir,
     [int]$LaunchTimeoutSeconds = 600,
     [int]$ModelTimeoutSeconds = 300,
-    [int]$RenderWaitSeconds = 60,
+    # Longest wait for a page to draw after its tab is selected
+    [int]$RenderTimeoutSeconds = 90,
+    # The UI text must stay the same this long before a screenshot
+    [int]$SettleSeconds = 4,
     [int]$MaxAttempts = 2,
     # Titles of Desktop pop-ups (teaching tips, banners) to close before each screenshot
     [string[]]$PopupTitles = @("Optimize your report for mobile", "Collaborate and share"),
+    # "<page id>=<text>": text that is on the page's canvas once it has drawn
+    [string[]]$PageReadyText = @(),
     [string]$DaxQueryFile = "",
     [string]$PbiExe = "C:\Program Files\Microsoft Power BI Desktop\bin\PBIDesktop.exe"
 )
@@ -106,7 +115,7 @@ function Stop-PowerBI {
         Start-Sleep -Seconds 1
     }
     Get-Process PBIDesktop, msmdsrv -ErrorAction SilentlyContinue | Stop-Process -Force
-    Start-Sleep -Seconds 10
+    Start-Sleep -Seconds 3
 }
 
 function Get-DesktopWindows {
@@ -244,9 +253,9 @@ function Invoke-ModelRefresh([string]$Port, [string]$Database, [string]$LogPath)
     if ($result -match "<Error ") { throw "Refresh failed: $result" }
 }
 
-function Get-PowerBIUiText([string]$Path) {
+function Get-PowerBIUiText([string]$Path = "") {
     # Collect the name of every UI element in Power BI Desktop's windows
-    # (including dialogs), write them to $Path and return them.
+    # (including dialogs), write them to $Path (if given) and return them.
     $names = New-Object System.Collections.Generic.List[string]
     foreach ($window in Get-DesktopWindows) {
         $names.Add("=== WINDOW: $($window.Current.Name)")
@@ -257,7 +266,7 @@ function Get-PowerBIUiText([string]$Path) {
             if ($name) { $names.Add($name) }
         }
     }
-    $names | Set-Content -Path $Path -Encoding utf8
+    if ($Path) { $names | Set-Content -Path $Path -Encoding utf8 }
     return $names
 }
 
@@ -372,10 +381,126 @@ function Find-VisualErrors([string[]]$UiText) {
     return $found | Select-Object -Unique
 }
 
+function Select-PageTab([string]$DisplayName, [int]$TimeoutSeconds = 60) {
+    # Desktop's page tab bar is a tab list; each page is a TabItem named
+    # after the page's display name. It appears a few seconds after the
+    # model has loaded, so keep looking. Returns how the tab was selected.
+    $condition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $DisplayName)),
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem)))
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        foreach ($window in Get-DesktopWindows) {
+            $tab = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if (-not $tab) { continue }
+            try {
+                $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                $how = "selected"
+            }
+            catch { $how = Invoke-UiElement $tab }
+            Hide-TabTooltip
+            return $how
+        }
+        Start-Sleep -Seconds 2
+    }
+    throw "No page tab named '$DisplayName' in Desktop within $TimeoutSeconds s"
+}
+
+function Hide-TabTooltip {
+    # Selecting a tab gives it keyboard focus, and Desktop then shows the
+    # tab's name in a tooltip over the canvas, which would be in the
+    # screenshot. Escape closes it (as in a browser); also keep the mouse
+    # off the report.
+    $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    [PbiMouse]::SetCursorPos($bounds.Width - 5, [int]($bounds.Height / 2)) | Out-Null
+    Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+}
+
+function Wait-ForPageDrawn([string]$ReadyText, [int]$TimeoutSeconds, [int]$Settle) {
+    # Wait until $ReadyText (if any) is on the canvas and the UI text has not
+    # changed for $Settle seconds. Returns a note for the log.
+    $start = Get-Date
+    $deadline = $start.AddSeconds($TimeoutSeconds)
+    $previous = $null
+    $stableSince = $null
+    while ((Get-Date) -lt $deadline) {
+        $text = @(Get-PowerBIUiText)
+        $joined = $text -join "`n"
+        $ready = (-not $ReadyText) -or ($text -contains $ReadyText) -or ($joined -like "*$ReadyText*")
+        if ($ready -and $joined -eq $previous) {
+            if (-not $stableSince) { $stableSince = Get-Date }
+            if (((Get-Date) - $stableSince).TotalSeconds -ge $Settle) {
+                return ("drawn after {0:n0} s" -f ((Get-Date) - $start).TotalSeconds)
+            }
+        }
+        else { $stableSince = $null }
+        $previous = $joined
+        Start-Sleep -Seconds 1
+    }
+    if ($ReadyText -and -not ($previous -like "*$ReadyText*")) {
+        throw "'$ReadyText' never appeared within $TimeoutSeconds s"
+    }
+    return "UI text still changing after $TimeoutSeconds s; capturing anyway"
+}
+
+function Open-Session([string]$Prefix) {
+    # Launch Desktop on the project and wait until its model has data.
+    # Returns @{ Port; Database }; writes the data log to "$Prefix-refresh.txt".
+    $launchedAt = Get-Date
+    Start-Process -FilePath $PbiExe -ArgumentList "`"$PbipPath`""
+    Wait-ForProjectWindow -ReportName $reportName -TimeoutSeconds $LaunchTimeoutSeconds
+    $port = Wait-ForAsPort -Since $launchedAt -TimeoutSeconds $ModelTimeoutSeconds
+    $db = Wait-ForModel -Port $port -ExpectedTables $expectedTables `
+        -TimeoutSeconds $ModelTimeoutSeconds -LogPath "$Prefix-engine.txt"
+    $refreshLog = "$Prefix-refresh.txt"
+    if (Wait-ForData -Port $port -Database $db -Tables $script:ModelTables `
+            -TimeoutSeconds 60 -LogPath $refreshLog) {
+        Add-Content -Path $refreshLog -Value "data loaded from cache on open"
+    }
+    else {
+        Write-Warning "The project opened without data; falling back to a TMSL refresh"
+        Add-Content -Path $refreshLog -Value "NO DATA ON OPEN; falling back to TMSL refresh"
+        Invoke-ModelRefresh -Port $port -Database $db -LogPath "$Prefix-engine.txt"
+        if (-not (Wait-ForData -Port $port -Database $db -Tables $script:ModelTables `
+                    -TimeoutSeconds $ModelTimeoutSeconds -LogPath $refreshLog)) {
+            throw "Tables are still empty after refreshing (see $refreshLog)"
+        }
+    }
+    Write-Host ("Session ready after {0:n0} s" -f ((Get-Date) - $launchedAt).TotalSeconds)
+    return @{ Port = $port; Database = $db }
+}
+
+function Save-Page([string]$PageId, [string]$Prefix, [string]$SessionLog) {
+    # Show one page, capture it and check it. Throws if the page shows errors.
+    $how = Select-PageTab $displayNames[$PageId]
+    $note = Wait-ForPageDrawn -ReadyText $readyText[$PageId] `
+        -TimeoutSeconds $RenderTimeoutSeconds -Settle $SettleSeconds
+    Write-Host "$PageId '$($displayNames[$PageId])': tab $how, $note"
+    Close-Popups -Titles $PopupTitles -LogPath "$Prefix-popups.txt"
+    Start-Sleep -Seconds 1
+    Save-Screenshot "$Prefix.png"
+    $uiText = Get-PowerBIUiText "$Prefix-ui.txt"
+    # The data was checked once for the session; each page gets a copy of
+    # that log plus its own banner check.
+    Copy-Item $SessionLog "$Prefix-refresh.txt" -Force
+    Add-Content -Path "$Prefix-refresh.txt" -Value "page tab $how; $note"
+    $announced = Get-BannerAnnouncements
+    if ($announced) { Add-Content -Path "$Prefix-refresh.txt" -Value "BANNER ANNOUNCED: $announced copies at screenshot" }
+    $visualErrors = Find-VisualErrors $uiText
+    if ($visualErrors) {
+        throw "Power BI shows errors on ${PageId}: $($visualErrors -join ' | ')"
+    }
+    foreach ($suffix in ".png", "-ui.txt", "-popups.txt", "-refresh.txt") {
+        Copy-Item "$Prefix$suffix" (Join-Path $OutDir "$PageId$suffix")
+    }
+}
+
 $PbipPath = (Resolve-Path $PbipPath).Path
 $projectDir = Split-Path $PbipPath -Parent
 $reportName = [System.IO.Path]::GetFileNameWithoutExtension($PbipPath)
-$pagesJsonPath = Join-Path $projectDir "$reportName.Report\definition\pages\pages.json"
+$pagesDir = Join-Path $projectDir "$reportName.Report\definition\pages"
+$pagesJsonPath = Join-Path $pagesDir "pages.json"
 $tablesDir = Join-Path $projectDir "$reportName.SemanticModel\definition\tables"
 $expectedTables = @(Get-ChildItem -Path $tablesDir -Filter *.tmdl -ErrorAction SilentlyContinue).Count
 $attemptsDir = Join-Path $OutDir "attempts"
@@ -384,76 +509,69 @@ New-Item -ItemType Directory -Force -Path $OutDir, $attemptsDir | Out-Null
 
 $pagesJson = Get-Content $pagesJsonPath -Raw | ConvertFrom-Json
 $pageIds = @($pagesJson.pageOrder)
+$displayNames = @{}
+foreach ($pageId in $pageIds) {
+    $displayNames[$pageId] = (Get-Content (Join-Path $pagesDir "$pageId\page.json") -Raw | ConvertFrom-Json).displayName
+}
+$readyText = @{}
+foreach ($entry in $PageReadyText) {
+    $id, $text = $entry -split "=", 2
+    $readyText[$id] = $text
+}
 Write-Host "Pages found: $($pageIds -join ', '); tables expected: $expectedTables"
 
-$failures = @()
-foreach ($pageId in $pageIds) {
-    $pagesJson.activePageName = $pageId
-    # Desktop rejects report files with a byte order mark, which Windows
-    # PowerShell 5.1's "Set-Content -Encoding utf8" writes; write without one.
-    [IO.File]::WriteAllText($pagesJsonPath, ($pagesJson | ConvertTo-Json -Depth 10),
-        (New-Object System.Text.UTF8Encoding($false)))
-    $succeeded = $false
+# Open on the first page.
+$pagesJson.activePageName = $pageIds[0]
+# Desktop rejects report files with a byte order mark, which Windows
+# PowerShell 5.1's "Set-Content -Encoding utf8" writes; write without one.
+[IO.File]::WriteAllText($pagesJsonPath, ($pagesJson | ConvertTo-Json -Depth 10),
+    (New-Object System.Text.UTF8Encoding($false)))
 
-    for ($attempt = 1; $attempt -le $MaxAttempts -and -not $succeeded; $attempt++) {
-        Write-Host "=== $pageId (attempt $attempt of $MaxAttempts)"
-        $prefix = Join-Path $attemptsDir "$pageId-attempt$attempt"
-        $launchedAt = Get-Date
-        Start-Process -FilePath $PbiExe -ArgumentList "`"$PbipPath`""
-        try {
-            Wait-ForProjectWindow -ReportName $reportName -TimeoutSeconds $LaunchTimeoutSeconds
-            $port = Wait-ForAsPort -Since $launchedAt -TimeoutSeconds $ModelTimeoutSeconds
-            $db = Wait-ForModel -Port $port -ExpectedTables $expectedTables `
-                -TimeoutSeconds $ModelTimeoutSeconds -LogPath "$prefix-engine.txt"
-            $refreshLog = "$prefix-refresh.txt"
-            if (Wait-ForData -Port $port -Database $db -Tables $script:ModelTables `
-                    -TimeoutSeconds 60 -LogPath $refreshLog) {
-                Add-Content -Path $refreshLog -Value "data loaded from cache on open"
-            }
-            else {
-                Write-Warning "The project opened without data; falling back to a TMSL refresh"
-                Add-Content -Path $refreshLog -Value "NO DATA ON OPEN; falling back to TMSL refresh"
-                Invoke-ModelRefresh -Port $port -Database $db -LogPath "$prefix-engine.txt"
-                if (-not (Wait-ForData -Port $port -Database $db -Tables $script:ModelTables `
-                            -TimeoutSeconds $ModelTimeoutSeconds -LogPath $refreshLog)) {
-                    throw "Tables are still empty after refreshing (see $refreshLog)"
+$done = @{}
+for ($session = 1; $session -le $MaxAttempts -and $done.Count -lt $pageIds.Count; $session++) {
+    Write-Host "=== session $session of $MaxAttempts"
+    $sessionPrefix = Join-Path $attemptsDir "session$session"
+    try {
+        $model = Open-Session $sessionPrefix
+        if ($DaxQueryFile -and -not (Test-Path $daxResults)) {
+            Invoke-DaxQueries -Port $model.Port -Database $model.Database -QueryFile $DaxQueryFile -OutPath $daxResults
+        }
+        foreach ($pageId in $pageIds) {
+            if ($done[$pageId]) { continue }
+            for ($try = 1; $try -le 2 -and -not $done[$pageId]; $try++) {
+                $prefix = Join-Path $attemptsDir "$pageId-session$session-try$try"
+                try {
+                    Save-Page -PageId $pageId -Prefix $prefix -SessionLog "$sessionPrefix-refresh.txt"
+                    $done[$pageId] = $true
+                }
+                catch {
+                    Write-Warning "$pageId (session $session, try $try) failed: $_"
+                    Save-Screenshot "$prefix-failed.png"
+                    try { Get-PowerBIUiText "$prefix-failed-ui.txt" | Out-Null } catch { }
                 }
             }
-            if ($DaxQueryFile -and -not (Test-Path $daxResults)) {
-                Invoke-DaxQueries -Port $port -Database $db -QueryFile $DaxQueryFile -OutPath $daxResults
-            }
-            Start-Sleep -Seconds $RenderWaitSeconds
-            Close-Popups -Titles $PopupTitles -LogPath "$prefix-popups.txt"
-            Start-Sleep -Seconds 3
-            Save-Screenshot "$prefix.png"
-            $uiText = Get-PowerBIUiText "$prefix-ui.txt"
-            $announced = Get-BannerAnnouncements
-            if ($announced) { Add-Content -Path $refreshLog -Value "BANNER ANNOUNCED: $announced copies at screenshot" }
-            $visualErrors = Find-VisualErrors $uiText
-            if ($visualErrors) {
-                throw "Power BI shows errors on ${pageId}: $($visualErrors -join ' | ')"
-            }
-            Copy-Item "$prefix.png" (Join-Path $OutDir "$pageId.png")
-            Copy-Item "$prefix-ui.txt" (Join-Path $OutDir "$pageId-ui.txt")
-            Copy-Item "$prefix-popups.txt" (Join-Path $OutDir "$pageId-popups.txt")
-            Copy-Item "$prefix-refresh.txt" (Join-Path $OutDir "$pageId-refresh.txt") -ErrorAction SilentlyContinue
-            $succeeded = $true
-        }
-        catch {
-            Write-Warning "$pageId attempt $attempt failed: $_"
-            Save-Screenshot "$prefix-failed.png"
-            try { Get-PowerBIUiText "$prefix-failed-ui.txt" | Out-Null } catch { }
-        }
-        finally {
-            Stop-PowerBI
         }
     }
+    catch {
+        Write-Warning "Session $session failed: $_"
+        Save-Screenshot "$sessionPrefix-failed.png"
+        try { Get-PowerBIUiText "$sessionPrefix-failed-ui.txt" | Out-Null } catch { }
+    }
+    finally {
+        Stop-PowerBI
+    }
+}
 
-    if (-not $succeeded) {
-        $failures += $pageId
-        $lastFailed = Join-Path $attemptsDir "$pageId-attempt$MaxAttempts-failed.png"
-        if (Test-Path $lastFailed) { Copy-Item $lastFailed (Join-Path $OutDir "$pageId-FAILED.png") }
+$failures = @($pageIds | Where-Object { -not $done[$_] })
+foreach ($pageId in $failures) {
+    $lastFailed = Get-ChildItem -Path $attemptsDir -Filter "$pageId-*-failed.png" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime | Select-Object -Last 1
+    if (-not $lastFailed) {
+        $lastFailed = Get-ChildItem -Path $attemptsDir -Filter "session*-failed.png" -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime | Select-Object -Last 1
     }
+    if ($lastFailed) { Copy-Item $lastFailed.FullName (Join-Path $OutDir "$pageId-FAILED.png") }
+    else { New-Item -ItemType File -Path (Join-Path $OutDir "$pageId-FAILED.png") -Force | Out-Null }
 }
 
 # Keep Desktop's own logs for debugging.

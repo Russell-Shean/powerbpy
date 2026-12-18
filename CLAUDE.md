@@ -38,10 +38,13 @@ Finishing a fix (from the plan): remove its `xfail` / `tests/known_bugs.py` entr
 - `validate-report.yml`: Fab Inspector (report) and Tabular Editor BPA (model, rules pinned in `.github/bpa/`).
 - `pbi-desktop-screenshots.yml` (experimental): installs Power BI Desktop on
   `windows-latest`, runs `Dashboard.refresh_with_desktop()`, then
-  `.github/scripts/screenshot_pbip_pages.ps1` opens each page, runs
+  `.github/scripts/screenshot_pbip_pages.ps1` opens Desktop once, selects each
+  page's tab (UI Automation), runs
   `tests/desktop/data_checks.dax`, saves screenshots and UI text, and
   `pytest tests/desktop -m desktop` checks them. Logs and screenshots are in the
-  `dashboard-screenshots-<sha>` artifact (`gh run download <id>`).
+  `dashboard-screenshots-<sha>` artifact (`gh run download <id>`). It runs on
+  pushes that touch `src/`, the script, `tests/desktop/` or the baselines, and
+  by hand: `gh workflow run pbi-desktop-screenshots.yml --ref <branch>`.
 - `pbi-service-export.yml`: optional, needs Fabric secrets.
 
 The test dashboard is built by `src/test_script_prod.py` (`build_test_dashboard()`),

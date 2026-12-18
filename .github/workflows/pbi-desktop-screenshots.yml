@@ -7,11 +7,23 @@
 # Microsoft does not officially support running Power BI Desktop on CI runners
 # (its docs recommend client Windows over Windows Server), so expect to tune
 # the wait times in the screenshot step.
+#
+# It takes 10+ minutes (installing Desktop alone takes ~5), so it runs only
+# when something that can change the rendered dashboard changes, or by hand
+# (Actions > Power BI Desktop screenshots > Run workflow, or
+# `gh workflow run pbi-desktop-screenshots.yml --ref <branch>`).
 
 name: Power BI Desktop screenshots
 
 on:
   push:
+    paths:
+      - "src/**"
+      - "pyproject.toml"
+      - ".github/scripts/screenshot_pbip_pages.ps1"
+      - ".github/workflows/pbi-desktop-screenshots.yml"
+      - "tests/desktop/**"
+      - "tests/visual_baselines/**"
   workflow_dispatch:
 
 concurrency:
@@ -21,7 +33,7 @@ concurrency:
 jobs:
   screenshots:
     runs-on: windows-latest
-    timeout-minutes: 150   # up to 2 attempts per page, several minutes each
+    timeout-minutes: 45
 
     steps:
       - name: Check out repository
@@ -67,14 +79,15 @@ jobs:
       - name: Load and cache the data (Dashboard.refresh_with_desktop)
         # Tests the feature end to end: the screenshot step then checks that
         # every page opens with data and without the "incomplete or no data"
-        # banner. The first Desktop launch on a fresh runner is slow. If this
-        # fails, the screenshots still run (with a TMSL refresh) and
+        # banner. It takes about a minute locally; 300 s allows for the slow
+        # first Desktop launch on a fresh runner. If this fails, the
+        # screenshots still run (with a TMSL refresh) and
         # test_pages_open_with_cached_data reports it.
         continue-on-error: true
         env:
           # On failure: a screenshot and Desktop's UI text, uploaded with the screenshots
           POWERBPY_DIAGNOSTICS_DIR: screenshots/refresh-diagnostics
-        run: python -c "from powerbpy import Dashboard; Dashboard.load('test_dashboard').refresh_with_desktop(timeout=900)"
+        run: python -c "from powerbpy import Dashboard; Dashboard.load('test_dashboard').refresh_with_desktop(timeout=300)"
 
       - name: Screenshot every page
         shell: pwsh
@@ -86,10 +99,20 @@ jobs:
             "Collaborate and share",
             "Author with Power BI Agentic"
           )
+          # Text on each page's canvas once it has drawn (see CANVAS_TEXT in
+          # tests/desktop/test_visual_regression.py); a page without an entry
+          # is captured once its UI text stops changing.
+          $readyText = @(
+            "page1=Number of Bee Colonies Lost per Year",
+            "page2=8.61-27",
+            "page3=Contoso Store Alaska",
+            "page4=A test text box"
+          )
           ./.github/scripts/screenshot_pbip_pages.ps1 `
             -PbipPath test_dashboard/test_dashboard.pbip `
             -OutDir screenshots `
             -PopupTitles $popups `
+            -PageReadyText $readyText `
             -DaxQueryFile tests/desktop/data_checks.dax
 
       - name: Compare with approved screenshots
