@@ -13,16 +13,20 @@
          project has opened, not just the splash screen or "Untitled")
       4. waits until Desktop's local Analysis Services engine has a database
          holding all of the project's tables
-      5. refreshes the data by clicking Desktop's own Home > Refresh button and
-         waits until every table has rows (COUNTROWS through the engine). A PBIP project has no cached data, so Desktop shows that
-         banner until its own refresh runs. If the button can't be used, it
-         falls back to a TMSL refresh sent straight to the engine (that loads
-         the data but leaves the banner up)
+      5. checks that every table already has rows (COUNTROWS through the
+         engine). The workflow runs Dashboard.refresh_with_desktop() first, so
+         the project has a data cache (.pbi/cache.abf) and opens with data;
+         "data loaded from cache on open" is logged. If a table is empty, it
+         falls back to a TMSL refresh sent straight to the engine and logs
+         "NO DATA ON OPEN"
       6. waits for visuals to render, closes Desktop's pop-ups (for example
          "Optimize your report for mobile"), then captures the screen
-      7. reads Desktop's UI Automation tree and fails the page if any visual
-         shows an error such as "Can't display the visual"
-      8. closes Desktop (politely first, so it can write its trace logs)
+      7. reads Desktop's UI Automation tree (it includes the report canvas:
+         visual titles, table cells, legends) and fails the page if it shows
+         an error such as "Can't display the visual" or a blocked query
+      8. records whether Desktop announced its "incomplete or no data"
+         banner (see Get-BannerAnnouncements)
+      9. closes Desktop (politely first, so it can write its trace logs)
     Each page gets up to $MaxAttempts attempts. Every attempt saves its
     screenshot, visible UI text and engine responses under <OutDir>/attempts.
     A page that never succeeds is saved as <page>-FAILED.png. Desktop's trace
@@ -33,7 +37,7 @@
     to <OutDir>/dax-results.txt, so tests can check the data itself.
 
 .NOTES
-    Experimental. See CLAUDE_PLAN.md (section 2-C) for the history.
+    Experimental. See CLAUDE_PLAN.md (section 2-C and issues 29-32) for the history.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$PbipPath,
@@ -76,7 +80,10 @@ $ErrorPatterns = @(
     "Fix this",
     "Couldn't retrieve the data",
     "An error occurred",
-    "There's a problem"
+    "There's a problem",
+    # Desktop's refresh dialog, e.g. "3 queries are blocked by the following error"
+    "queries are blocked",
+    "cyclic reference"
 )
 
 function Save-Screenshot([string]$Path) {
@@ -130,8 +137,10 @@ function Wait-ForProjectWindow([string]$ReportName, [int]$TimeoutSeconds) {
 }
 
 function Wait-ForAsPort([datetime]$Since, [int]$TimeoutSeconds) {
-    # Desktop writes the port of its local Analysis Services instance here.
-    $root = Join-Path $env:LOCALAPPDATA "Microsoft\Power BI Desktop\AnalysisServicesWorkspaces"
+    # Desktop writes the port of its local Analysis Services instance here
+    # (the Microsoft Store version uses the second folder).
+    $root = @((Join-Path $env:LOCALAPPDATA "Microsoft\Power BI Desktop\AnalysisServicesWorkspaces"),
+              (Join-Path $env:USERPROFILE "Microsoft\Power BI Desktop Store App\AnalysisServicesWorkspaces"))
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         $portFile = Get-ChildItem -Path $root -Recurse -Filter "msmdsrv.port.txt" -ErrorAction SilentlyContinue |
@@ -178,78 +187,20 @@ function Wait-ForModel([string]$Port, [int]$ExpectedTables, [int]$TimeoutSeconds
 
 $NoDataBanner = "Some of the tables have incomplete or no data."
 
-function Find-DesktopElement([string]$Name, $ControlType = $null) {
-    $condition = New-Object System.Windows.Automation.PropertyCondition(
-        [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
-    if ($ControlType) {
-        $condition = New-Object System.Windows.Automation.AndCondition($condition,
-            (New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::ControlTypeProperty, $ControlType)))
-    }
-    foreach ($window in Get-DesktopWindows) {
-        $element = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-        if ($element) { return $element }
-    }
-    return $null
-}
-
-function Find-VisibleBanner([string]$LogPath = "") {
-    # The banner's text is also present, hidden, in every view's screen-reader
-    # text, so only count copies that are actually on screen. With -LogPath,
-    # record every copy's properties for debugging.
+function Get-BannerAnnouncements {
+    # The visible banner is drawn inside the report's web content and isn't in
+    # the UI Automation tree. But whenever Desktop shows it, it also announces
+    # the text to screen readers through hidden "cdk-live-announcer" elements,
+    # which are in the tree, and they stay there. Tested with Desktop
+    # 2.161: three copies when a project opens without data, none when it
+    # opens with its data cache. Returns the number of copies.
     $condition = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::NameProperty, $NoDataBanner)
-    $visible = $null
+    $count = 0
     foreach ($window in Get-DesktopWindows) {
-        foreach ($element in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
-            try {
-                $info = $element.Current
-                $rect = $info.BoundingRectangle
-                $onScreen = (-not $info.IsOffscreen) -and $rect.Width -gt 0 -and $rect.Height -gt 0
-                if ($LogPath) {
-                    Add-Content -Path $LogPath -Value ("banner copy: type={0} id='{1}' class='{2}' offscreen={3} rect={4}" -f `
-                        $info.ControlType.ProgrammaticName, $info.AutomationId, $info.ClassName, $info.IsOffscreen, $rect)
-                }
-                if ($onScreen -and -not $visible) { $visible = $element }
-            } catch { }
-        }
+        $count += @($window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)).Count
     }
-    return $visible
-}
-
-function Invoke-DesktopRefresh([string]$LogPath) {
-    # Click Home > Refresh (and "Schema and data" if its drop-down opens).
-    # Returns $true if a refresh was started; Wait-ForData decides whether it
-    # actually loaded the data.
-    Add-Content -Path $LogPath -Value "--- banner before refresh"
-    Find-VisibleBanner -LogPath $LogPath | Out-Null
-    $button = $null
-    for ($i = 0; $i -lt 10 -and -not $button; $i++) {
-        $button = Find-DesktopElement "Refresh" ([System.Windows.Automation.ControlType]::Button)
-        if (-not $button) { Start-Sleep -Seconds 1 }
-    }
-    if (-not $button) {
-        Add-Content -Path $LogPath -Value "Refresh button not found"
-        return $false
-    }
-    $how = Invoke-UiElement $button
-    Add-Content -Path $LogPath -Value "Refresh button $how at $(Get-Date -Format o)"
-    # Home > Refresh is a split button: the element UI Automation finds can be
-    # the drop-down half, which opens "Schema and data / Schema / Data"
-    # instead of refreshing. Wait up to 10 s for that menu and pick an item.
-    $menuItem = $null
-    for ($i = 0; $i -lt 10 -and -not $menuItem; $i++) {
-        Start-Sleep -Seconds 1
-        $menuItem = Find-DesktopElement "Schema and data"
-        if (-not $menuItem) {
-            $menuItem = Find-DesktopElement "Data" ([System.Windows.Automation.ControlType]::MenuItem)
-        }
-    }
-    if ($menuItem) {
-        $how = Invoke-UiElement $menuItem
-        Add-Content -Path $LogPath -Value "Refresh menu item '$($menuItem.Current.Name)' $how at $(Get-Date -Format o)"
-    }
-    return $true
+    return $count
 }
 
 function Wait-ForData([string]$Port, [string]$Database, [string[]]$Tables, [int]$TimeoutSeconds, [string]$LogPath) {
@@ -452,19 +403,19 @@ foreach ($pageId in $pageIds) {
             $db = Wait-ForModel -Port $port -ExpectedTables $expectedTables `
                 -TimeoutSeconds $ModelTimeoutSeconds -LogPath "$prefix-engine.txt"
             $refreshLog = "$prefix-refresh.txt"
-            $started = Invoke-DesktopRefresh -LogPath $refreshLog
-            if (-not ($started -and (Wait-ForData -Port $port -Database $db -Tables $script:ModelTables `
-                        -TimeoutSeconds $ModelTimeoutSeconds -LogPath $refreshLog))) {
-                Write-Warning "Desktop's Refresh didn't load the data; falling back to a TMSL refresh"
-                Add-Content -Path $refreshLog -Value "falling back to TMSL refresh"
+            if (Wait-ForData -Port $port -Database $db -Tables $script:ModelTables `
+                    -TimeoutSeconds 60 -LogPath $refreshLog) {
+                Add-Content -Path $refreshLog -Value "data loaded from cache on open"
+            }
+            else {
+                Write-Warning "The project opened without data; falling back to a TMSL refresh"
+                Add-Content -Path $refreshLog -Value "NO DATA ON OPEN; falling back to TMSL refresh"
                 Invoke-ModelRefresh -Port $port -Database $db -LogPath "$prefix-engine.txt"
                 if (-not (Wait-ForData -Port $port -Database $db -Tables $script:ModelTables `
                             -TimeoutSeconds $ModelTimeoutSeconds -LogPath $refreshLog)) {
                     throw "Tables are still empty after refreshing (see $refreshLog)"
                 }
             }
-            Add-Content -Path $refreshLog -Value "--- banner after refresh"
-            Find-VisibleBanner -LogPath $refreshLog | Out-Null
             if ($DaxQueryFile -and -not (Test-Path $daxResults)) {
                 Invoke-DaxQueries -Port $port -Database $db -QueryFile $DaxQueryFile -OutPath $daxResults
             }
@@ -473,7 +424,8 @@ foreach ($pageId in $pageIds) {
             Start-Sleep -Seconds 3
             Save-Screenshot "$prefix.png"
             $uiText = Get-PowerBIUiText "$prefix-ui.txt"
-            if (Find-VisibleBanner) { Add-Content -Path "$prefix-refresh.txt" -Value "VISIBLE BANNER at screenshot" }
+            $announced = Get-BannerAnnouncements
+            if ($announced) { Add-Content -Path $refreshLog -Value "BANNER ANNOUNCED: $announced copies at screenshot" }
             $visualErrors = Find-VisualErrors $uiText
             if ($visualErrors) {
                 throw "Power BI shows errors on ${pageId}: $($visualErrors -join ' | ')"

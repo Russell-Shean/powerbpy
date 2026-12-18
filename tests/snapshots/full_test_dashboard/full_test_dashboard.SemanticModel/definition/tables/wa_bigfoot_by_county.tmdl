@@ -49,17 +49,17 @@ table wa_bigfoot_by_county
 	measure 'Bin Assignment Measure' = ```
 
 		 VAR perc_0 = 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 		 VAR perc_20 = 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.2 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.2 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 		 VAR perc_40 = 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.4 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.4 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 		 VAR perc_60 = 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.6 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.6 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 		 VAR perc_80 = 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.8 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.8 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 		 VAR perc_100 = 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 1 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 1 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			VAR bin1_LB = perc_0
 			VAR bin1_UB = IF ( perc_0 == perc_20, bin1_LB + 0.01, perc_20)
 			VAR bin2_LB = bin1_UB + 0.01
@@ -92,8 +92,8 @@ table wa_bigfoot_by_county
 		lineageTag: <UUID>
 
 	measure 'Bin 1 Range' =
-			VAR perc_0 =  CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
-			VAR perc_20 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.2 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+			VAR perc_0 =  CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_20 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.2 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			VAR bin1_LB = perc_0
 			VAR bin1_UB = IF ( perc_0 == perc_20, bin1_LB + 0.01, ROUND( perc_20, 2) )
 			RETURN
@@ -102,9 +102,9 @@ table wa_bigfoot_by_county
 		lineageTag: <UUID>
 
 	measure 'Bin 2 Range' =
-			VAR perc_0 =  CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
-			VAR perc_20 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.2 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_40 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.4 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+			VAR perc_0 =  CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_20 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.2 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_40 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.4 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			VAR bin1_LB = perc_0
 			VAR bin1_UB = IF ( perc_0 == perc_20, bin1_LB + 0.01, ROUND( perc_20, 2) )
 			VAR bin2_LB = bin1_UB + 0.01
@@ -115,10 +115,10 @@ table wa_bigfoot_by_county
 		lineageTag: <UUID>
 
 	measure 'Bin 3 Range' =
-			VAR perc_0 =  CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
-			VAR perc_20 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.2 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_40 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.4 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_60 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.6 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+			VAR perc_0 =  CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_20 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.2 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_40 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.4 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_60 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.6 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			VAR bin1_LB = perc_0
 			VAR bin1_UB = IF ( perc_0 == perc_20, bin1_LB + 0.01, ROUND( perc_20, 2) )
 			VAR bin2_LB = bin1_UB + 0.01
@@ -131,11 +131,11 @@ table wa_bigfoot_by_county
 		lineageTag: <UUID>
 
 	measure 'Bin 4 Range' =
-			VAR perc_0 =  CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
-			VAR perc_20 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.2 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_40 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.4 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_60 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.6 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_80 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.8 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+			VAR perc_0 =  CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_20 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.2 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_40 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.4 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_60 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.6 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_80 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.8 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			VAR bin1_LB = perc_0
 			VAR bin1_UB = IF ( perc_0 == perc_20, bin1_LB + 0.01, ROUND( perc_20, 2) )
 			VAR bin2_LB = bin1_UB + 0.01
@@ -150,12 +150,12 @@ table wa_bigfoot_by_county
 		lineageTag: <UUID>
 
 	measure 'Bin 5 Range' =
-			VAR perc_0 =  CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0 ), REMOVEFILTERS('wa_bigfoot_by_county'[county]) )
-			VAR perc_20 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.2 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_40 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.4 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_60 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.6 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_80 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.8 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
-			VAR perc_100 = CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 1 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+			VAR perc_0 =  CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_20 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.2 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_40 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.4 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_60 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.6 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_80 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.8 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
+			VAR perc_100 = CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 1 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			VAR bin1_LB = perc_0
 			VAR bin1_UB = IF ( perc_0 == perc_20, bin1_LB + 0.01, ROUND( perc_20, 2) )
 			VAR bin2_LB = bin1_UB + 0.01
@@ -179,7 +179,7 @@ table wa_bigfoot_by_county
 
 	measure '20 percentile' = ```
 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.2 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.2 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			```
 		formatString: #,0.00
 		lineageTag: <UUID>
@@ -188,7 +188,7 @@ table wa_bigfoot_by_county
 
 	measure '40 percentile' = ```
 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.4 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.4 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			```
 		formatString: #,0.00
 		lineageTag: <UUID>
@@ -197,7 +197,7 @@ table wa_bigfoot_by_county
 
 	measure '60 percentile' = ```
 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.6 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.6 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			```
 		formatString: #,0.00
 		lineageTag: <UUID>
@@ -206,7 +206,7 @@ table wa_bigfoot_by_county
 
 	measure '80 percentile' = ```
 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.8 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.8 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			```
 		formatString: #,0.00
 		lineageTag: <UUID>
@@ -215,7 +215,7 @@ table wa_bigfoot_by_county
 
 	measure '100 percentile' = ```
 
-				CALCULATE ( PERCENTILE.INC ('wa_bigfoot_by_county'[count], 1 ), REMOVEFILTERS('wa_bigfoot_by_county'[county])  )
+				CALCULATE ( PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 1 ), REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ) )
 			```
 		formatString: #,0.00
 		lineageTag: <UUID>

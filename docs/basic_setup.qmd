@@ -51,6 +51,21 @@ To install the latest version of Power Bpy from Github instead of Pypi you can r
 python -m pip install git+https://github.com/Russell-Shean/powerbpy.git#egg=powerbpy     
 ```     
    
+## Opening a dashboard with its data
+Power BI Desktop opens a new dashboard without data at first: the visuals are empty and a banner says "Some of the tables have incomplete or no data". A .pbip project only stores the model's definition. The data is cached in `<report>.SemanticModel/.pbi/cache.abf`, which only Power BI Desktop can write.
+
+On Windows, let powerbpy do it once you've added your datasets:
+
+```python
+dashboard.refresh_with_desktop()
+```
+
+This opens a temporary copy of the project in Power BI Desktop, refreshes every table, saves, and copies the data cache back into your project. Your project's other files are not changed. It needs the SqlServer PowerShell module; install it once from PowerShell with `Install-Module SqlServer -Scope CurrentUser`.
+
+You can also open the .pbip in Power BI Desktop, click `Home` > `Refresh`, and save.
+
+powerbpy deletes the cache whenever it changes the data model (for example `add_local_csv()` or a shape map with percentile bins), so run `refresh_with_desktop()` again after those changes.
+
 ## Power BI settings
 To open the dashboards in Power BI Desktop, you'll need to enable the following preview features:        
    

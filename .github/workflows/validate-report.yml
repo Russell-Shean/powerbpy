@@ -34,7 +34,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install .
-          rm -rf test_dashboard
           python src/test_script_prod.py
 
       - uses: actions/upload-artifact@v7
@@ -53,7 +52,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: validated-dashboard
-          # not test_dashboard/: the committed sample is already there after checkout
+          # A separate folder, so a stray committed or local test_dashboard/ can't be validated by mistake
           path: built/test_dashboard
 
       - name: Download Fab Inspector ${{ env.FAB_INSPECTOR_VERSION }}
@@ -111,7 +110,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: validated-dashboard
-          # not test_dashboard/: the committed sample is already there after checkout
+          # A separate folder, so a stray committed or local test_dashboard/ can't be validated by mistake
           path: built/test_dashboard
 
       - name: Download Tabular Editor ${{ env.TABULAR_EDITOR_VERSION }}

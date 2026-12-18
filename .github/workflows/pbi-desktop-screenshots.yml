@@ -1,4 +1,5 @@
-# EXPERIMENTAL: builds the test dashboard, opens it in Power BI Desktop on a
+# EXPERIMENTAL: builds the test dashboard, loads and caches its data with
+# Dashboard.refresh_with_desktop(), opens it in Power BI Desktop on a
 # GitHub-hosted Windows runner, uploads a screenshot of every page, fails if
 # Desktop shows an error on any visual, and compares each page with the
 # approved images in tests/visual_baselines/.
@@ -37,12 +38,7 @@ jobs:
           pip install ".[test]"
 
       - name: Build the test dashboard
-        shell: pwsh
-        run: |
-          # test_dashboard/ is committed to the repo, and Dashboard.create()
-          # refuses to overwrite an existing folder.
-          if (Test-Path test_dashboard) { Remove-Item -Recurse -Force test_dashboard }
-          python src/test_script_prod.py
+        run: python src/test_script_prod.py
 
       - name: Set screen resolution to 1920x1080
         shell: pwsh
@@ -68,6 +64,15 @@ jobs:
           # Provides Invoke-ASCmd, used to refresh the model inside Desktop
           Install-Module SqlServer -Scope CurrentUser -Force -AllowClobber
 
+      - name: Load and cache the data (Dashboard.refresh_with_desktop)
+        # Tests the feature end to end: the screenshot step then checks that
+        # every page opens with data and without the "incomplete or no data"
+        # banner. The first Desktop launch on a fresh runner is slow. If this
+        # fails, the screenshots still run (with a TMSL refresh) and
+        # test_pages_open_with_cached_data reports it.
+        continue-on-error: true
+        run: python -c "from powerbpy import Dashboard; Dashboard.load('test_dashboard').refresh_with_desktop(timeout=900)"
+
       - name: Screenshot every page
         shell: pwsh
         run: |
@@ -75,7 +80,8 @@ jobs:
           # each screenshot. Add new titles here if Desktop starts showing more.
           $popups = @(
             "Optimize your report for mobile",
-            "Collaborate and share"
+            "Collaborate and share",
+            "Author with Power BI Agentic"
           )
           ./.github/scripts/screenshot_pbip_pages.ps1 `
             -PbipPath test_dashboard/test_dashboard.pbip `

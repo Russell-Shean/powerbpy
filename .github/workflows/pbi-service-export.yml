@@ -59,7 +59,6 @@ jobs:
       - name: Build the test dashboard
         if: steps.config.outputs.configured == 'true'
         run: |
-          rm -rf test_dashboard
           python src/test_script_prod.py
 
       - name: Deploy and export pages

@@ -106,16 +106,59 @@ def test_popups_were_closed():
     assert not still_open, still_open
 
 
-def test_no_incomplete_data_banner():
-    """Desktop's own refresh ran, so its "incomplete or no data" banner isn't on screen (issue 32).
-
-    The banner's text also exists, hidden, in every view's screen-reader text,
-    so the screenshot script records only copies that are visible, as
-    "VISIBLE BANNER at screenshot" in <page>-refresh.txt.
-    """
+def refresh_logs():
     logs = sorted(Path(SCREENSHOT_DIR).glob("page*-refresh.txt"))
     if not logs:
         pytest.skip("no refresh logs were produced")
-    showing = [log.name for log in logs
-               if "VISIBLE BANNER at screenshot" in log.read_text(encoding="utf-8-sig")]
-    assert not showing, f"the banner is on screen in {showing}"
+    return {log.name: log.read_text(encoding="utf-8-sig") for log in logs}
+
+
+def test_pages_open_with_cached_data():
+    """Dashboard.refresh_with_desktop() wrote a data cache, so every page opened with data (issue 32).
+
+    The workflow calls refresh_with_desktop() before taking screenshots; the
+    script only refreshes itself (logging "NO DATA ON OPEN") if a table is empty.
+    """
+    missing = [name for name, text in refresh_logs().items()
+               if "data loaded from cache on open" not in text]
+    assert not missing, f"no cached data when opening: {missing}"
+
+
+def test_no_incomplete_data_banner():
+    """Desktop never showed "Some of the tables have incomplete or no data" (issue 32).
+
+    The banner itself is drawn in web content UI Automation can't see, but
+    Desktop announces it to screen readers in hidden elements that stay in
+    the tree; the script logs them as "BANNER ANNOUNCED".
+    """
+    showing = [name for name, text in refresh_logs().items() if "BANNER ANNOUNCED" in text]
+    assert not showing, f"the banner was shown in {showing}"
+
+
+# Text drawn on each page's canvas, read from Desktop's UI Automation tree
+# (issue 31): titles, a chart title, the map legend's bins (with the
+# preselected season, Fall), table cells and a text box.
+CANVAS_TEXT = {
+    "page1": ["The bees are in trouble!", "Number of Bee Colonies Lost per Year"],
+    "page2": ["Bigfoot sightings", "1-1.4", "8.61-27"],
+    "page3": ["Store Sales Details", "Contoso Store Alaska", "Franche-Comté"],
+    "page4": ["A test text box"],
+}
+
+
+@pytest.mark.parametrize("page", sorted(CANVAS_TEXT))
+def test_canvas_shows_expected_text(page):
+    """Visuals drew their data: the expected text is on the page's canvas (issue 31)."""
+    path = Path(SCREENSHOT_DIR) / f"{page}-ui.txt"
+    if not path.exists():
+        pytest.skip(f"{path.name} was not produced")
+    text = path.read_text(encoding="utf-8-sig")
+    missing = [expected for expected in CANVAS_TEXT[page] if expected not in text]
+    assert not missing, f"{page} is missing {missing}"
+
+
+def test_map_bins_match_coloured_values():
+    """With no season selected, the bins come from per-county totals (bug 28, option B)."""
+    text = dax_results()
+    assert "BINS_MATCH_COLOURS_OK" in text
+    assert "NO_GREY_COUNTIES_OK" in text

@@ -11,6 +11,15 @@ jobs:
       - name: Ruff
         uses: astral-sh/ruff-action@v4.1.0
 
+      - name: No built dashboard is committed
+        # A stale committed test_dashboard/ once confused CI; it is git-ignored
+        # now, so it can only come back with git add -f.
+        run: |
+          if [ -n "$(git ls-files test_dashboard)" ]; then
+            echo "::error::test_dashboard/ is committed. Remove it with: git rm -r --cached test_dashboard"
+            exit 1
+          fi
+
   pylint:
     runs-on: ubuntu-latest
     strategy:

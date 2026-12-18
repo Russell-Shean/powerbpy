@@ -103,8 +103,17 @@ def test_percentile_map_adds_measures(data_dashboard, map_args):
     for name in ("'Measure Value'", "'Bin Assignment Measure'", "'Bin 1 Range'", "'Bin 3 Range'",
                  "'Empty Bin'", "'33 percentile'", "'66 percentile'", "'100 percentile'"):
         assert f"measure {name}" in text
-    assert "PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.33 )" in text
     assert "'Bin 4 Range'" not in text
+
+
+def test_percentiles_are_taken_per_location(data_dashboard, map_args):
+    # Bug 28 option B: bins must match [Measure Value], one value per county,
+    # even when no season is selected and each county has several rows.
+    data_dashboard.new_page("Map").add_shape_map(**map_args, **PERCENTILE)
+    text = _table_text(data_dashboard)
+    assert ("PERCENTILEX.INC ( VALUES ( 'wa_bigfoot_by_county'[county] ), [Measure Value], 0.33 ), "
+            "REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] )") in text
+    assert "PERCENTILE.INC" not in text
 
 
 def test_static_map_adds_no_measures(data_dashboard, map_args):
@@ -141,7 +150,11 @@ def test_data_filtering_condition(data_dashboard, map_args):
     shape_map._add_bin_measures(  # pylint: disable=protected-access
         dataset_name="wa_bigfoot_by_county", color_var="count", location_var="county",
         percentile_bin_breaks=[0, 0.5, 1], data_filtering_condition={"season": "Summer"})
-    assert "'wa_bigfoot_by_county'[season] == \"Summer\"" in _table_text(data_dashboard)
+    text = _table_text(data_dashboard)
+    assert "'wa_bigfoot_by_county'[season] == \"Summer\"" in text
+    # The filter limits both the summed values and the set of counties ranked.
+    assert ("REMOVEFILTERS ( 'wa_bigfoot_by_county'[county] ), "
+            "'wa_bigfoot_by_county'[season] == \"Summer\" )") in text
 
 
 @pytest.mark.parametrize("condition", [["season", "Summer"], {"a": 1, "b": 2}, {1: "x"}])

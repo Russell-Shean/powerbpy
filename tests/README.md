@@ -15,7 +15,7 @@ pytest --cov=powerbpy --cov-branch --cov-report=term-missing
 | `integration/test_scenario_checks.py` | Builds every dashboard in `scenarios.py` and runs every check in `pbi_checks.py` on it, one test per (scenario, check). |
 | `integration/test_end_to_end.py` | Builds the full test dashboard (`src/test_script_prod.py`) and checks its pages, visuals and tables. |
 | `integration/test_snapshots.py` | Compares generated files with the golden copies in `snapshots/`. |
-| `desktop/` | Compares Power BI Desktop screenshots with `visual_baselines/`. Runs in the *Power BI Desktop screenshots* workflow. |
+| `desktop/` | Checks Power BI Desktop: screenshots against `visual_baselines/`, pages opened with cached data and no "incomplete or no data" banner, expected text on the canvas, and the DAX checks in `data_checks.dax`. Runs in the *Power BI Desktop screenshots* workflow. |
 | `service/` | Checks PNGs exported from the Power BI service. Runs in the *Power BI service export* workflow. |
 | `pbi_checks.py` | File checks: JSON schemas, TMDL syntax, model best practices (no summarized numeric columns, a format string on every measure), and cross-references (pages, fields, resources, navigation, bounds, model refs, diagram layout, literals). |
 | `scenarios.py` | Small dashboards that each exercise one feature. Add a scenario here to cover a new feature. |

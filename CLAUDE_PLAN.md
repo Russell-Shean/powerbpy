@@ -344,12 +344,12 @@ Then, once screenshots work:
 ## Also planned (housekeeping)
 
 - [x] Commit `BUGS_FOUND_BY_TESTS.md` and this file.
-- [ ] **Needs your decision:** whether to keep the committed `test_dashboard/` sample. CI no longer
+- [x] *(Resolved in Part 4: removed and git-ignored.)* **Needed your decision:** whether to keep the committed `test_dashboard/` sample. CI no longer
   uses it, and it was built with pandas 2 and the old code. It also contains a
   path from your machine (`C:\Users\rshea\...`), so rebuilding it on Linux would
   break it for Windows; rebuild it on your machine or delete it.
-- [ ] `CLAUDE.md` is still empty, as requested. Fill it in when you're ready (test
-  commands, the known-bugs workflow, where plans live).
+- [x] `CLAUDE.md` filled in (setup, test and lint commands, the known-bugs
+  workflow, where plans live, Power BI Desktop facts learned the hard way).
 
 ---
 
@@ -370,7 +370,9 @@ started.
   - Test: a unit test asserting the partition's `Encoding=` matches the file;
     a scenario with non-ASCII values; a check of the Desktop screenshot text
     (`page3-ui.txt` lists the table cells).
-- [x] **28. The shape map isn't coloured until a season is clicked.** *(Option A done: `_Slicer` no longer writes the placeholder filter, so slicers open with nothing selected, and `add_slicer(..., default_value=...)` can preselect a real, escaped value. Unit tests cover no filter, `default_value`, escaping and the map's slicer. Confirmed in CI run 50315488345: the map opens coloured. Its DAX results: no filter gives Measure Value 601; season \"Fall\" gives 167 with Bin 1 Range \"1-1.4\" (the map's legend); the old placeholder value gives a blank Measure Value and Bin 1 Range \"-0.01\" (the old grey-map legend). Because the slicer is single-select, Power BI selects its first value (\"Fall\") on open, so the map opens on one season, which keeps the bins consistent. Option B is still worth doing for anyone who turns single-select off; option C is no longer needed.)*
+- [x] **28. The shape map isn't coloured until a season is clicked.** *(Option A done: `_Slicer` no longer writes the placeholder filter, so slicers open with nothing selected, and `add_slicer(..., default_value=...)` can preselect a real, escaped value. Unit tests cover no filter, `default_value`, escaping and the map's slicer. Confirmed in CI run 50315488345: the map opens coloured. Its DAX results: no filter gives Measure Value 601; season \"Fall\" gives 167 with Bin 1 Range \"1-1.4\" (the map's legend); the old placeholder value gives a blank Measure Value and Bin 1 Range \"-0.01\" (the old grey-map legend). Because the slicer is single-select, Power BI selects its first value (\"Fall\") on open, so the map opens on one season, which keeps the bins consistent. Option C is no longer needed.)*
+
+  *(Option B done: `_percentile_dax()` in `shape_map.py` writes every percentile as `CALCULATE ( PERCENTILEX.INC ( VALUES ( location ), [Measure Value], p ), REMOVEFILTERS ( location ), <filter> )`, used by the Bin Assignment, Bin N Range and N percentile measures. Checked in Power BI Desktop 2.161 on the test dashboard: with no season selected, the 100th percentile is 76, the largest county total (Pierce), and the top bin is "25.01-76" (before, the bins came from single county-season rows and topped out far below the coloured values); with Fall selected the bins are unchanged ("1-1.4" … "8.61-27"), so the page 2 baseline still applies; no county with data falls in the grey 0 bin. Desktop test: `test_map_bins_match_coloured_values` (DAX checks in `tests/desktop/data_checks.dax`).)*
 
   **Why it happens.**
   - `_Slicer` (`src/powerbpy/slicer.py`) always saves a filter in
@@ -434,7 +436,7 @@ started.
   - If any pop-up is a first-run setting, turn it off first in Desktop's
     `%LOCALAPPDATA%\Microsoft\Power BI Desktop\User.zip` options, or with a
     registry policy, before launch.
-- [ ] **31. UI Automation can't see the report canvas.** *(Proposal; no changes yet.)*
+- [x] **31. UI Automation can't see the report canvas.** *(Resolved: the premise was wrong. Desktop's UI Automation tree does include the report canvas, with no flag: CI run 50330246051's `page3-ui.txt` lists "Contoso Store Alaska" and "Franche-Comté", `page1-ui.txt` the chart title, and a local Desktop 2.161 dump showed visual titles, axis labels and `visualContainer` groups. `--force-renderer-accessibility` changed nothing (same 743 elements). The canvas only looked unreadable earlier because the visuals were empty before the data loaded. What was really missing: the error scan didn't know Desktop's refresh dialog ("3 queries are blocked by the following error … A cyclic reference was encountered"), which sat over the page 3 screenshot while CI passed. Added "queries are blocked" and "cyclic reference" to the scan, and `test_canvas_shows_expected_text` checks known text on pages 1-4. The original proposal is kept below.)*
   Desktop's report is embedded WebView2 web content (`reportView.html`). The
   UI text dump stops at its root, so the "Can't display the visual" scan never
   sees what is drawn on the page.
@@ -463,7 +465,7 @@ started.
        download, because it attaches to Desktop's WebView2).
   3. Either way, keep the DAX checks. They test the data independently of how
      it is drawn.
-- [x] **32. Desktop warns "Some of the tables have incomplete or no data."** *(Diagnosed; piece 1 done, piece 2 proposed.)*
+- [x] **32. Desktop warns "Some of the tables have incomplete or no data."** *(Done: `Dashboard.refresh_with_desktop()` and the message after `Dashboard.create()`; see "Piece 2 results" below.)*
 
   **Why it happens.**
   - A PBIP project keeps only the model's *definition* (TMDL). The data cache,
@@ -519,8 +521,51 @@ started.
     Home > Refresh once, then save; the data will be cached from then on."*
     No code risk; do it now regardless.
   - (Not possible: there is no PBIP/TMDL setting that makes Desktop refresh
-    on open, and the TMSL route can't clear Desktop's banner.)
-- [ ] **30. Approve the first visual baselines.** After 29 is fixed, copy the
+    on open.)
+
+  **Piece 2 results (experiments on Desktop 2.161, Store version, 2026-12-19).**
+  - Research: Microsoft's PBIP docs confirm a project without `cache.abf` opens
+    "without data"; no refresh-on-open setting exists; ABF is an undocumented
+    Analysis Services backup format no library writes.
+  - **Option C failed.** A TMSL `backup` sent to Desktop's engine is refused:
+    "The following admin operations are not supported when server is running in
+    Diskless mode: Backup/Restore …". The TMSL `refresh` itself loaded all four
+    tables in about 4 s.
+  - **Built on B, with the TMSL refresh** (the fallback chosen if C failed):
+    TMSL refresh, then Desktop's own Save button. Desktop wrote `cache.abf`
+    (182 KB); reopening showed data at once, no banner. CI run 50330246051 had
+    shown Desktop's Refresh *button* failing on 2 of 5 pages (the cyclic
+    reference dialog, 5-minute timeouts), so the button isn't used.
+  - Saving rewrites every definition file in Desktop's style (unquoted names,
+    `compatibilityLevel` 1567 → 1606, reordered refs). So the refresh runs on a
+    temporary copy and only `cache.abf` is copied back; a transplanted cache
+    opened fine with powerbpy's untouched files.
+  - Code: `Dashboard.refresh_with_desktop()` (Windows; needs Desktop and the
+    SqlServer PowerShell module) runs the packaged
+    `src/powerbpy/desktop_resources/refresh_and_save.ps1`. It finds its own
+    Desktop instance by process id and closes only that one. End to end on the
+    test dashboard: 40 s.
+  - `Dashboard._invalidate_data_cache()` deletes a stale cache whenever powerbpy
+    changes the model (`_register_table` for every dataset, and shape map
+    measures), so the ossie-converters #337 failure can't happen.
+  - Option A (tell users): printed by `Dashboard.create()`, and in the README
+    and `docs/basic_setup.qmd`.
+  - The old banner check could never fail: every copy of the banner text in the
+    UI Automation tree is a hidden screen-reader announcement
+    (`cdk-live-announcer`), reported offscreen even while the banner is on
+    screen. Those announcements exist only if the banner was shown (3 copies
+    when opened without data, 0 with the cache), so CI now fails on any
+    ("BANNER ANNOUNCED").
+  - CI now calls `refresh_with_desktop()` before the screenshots, and every page
+    must open with cached data (`test_pages_open_with_cached_data`); the script
+    falls back to a TMSL refresh only to still get screenshots.
+- [ ] **33. Desktop's Refresh button: "A cyclic reference was encountered during
+  evaluation" (DateTable).** Seen on 2 of 5 pages in CI run 50330246051, and not
+  on the other 3; the TMSL refresh never hit it. The DateTable M code has no
+  self-reference. Hypothesis: clicking Refresh while Desktop is still evaluating
+  queries after opening the project. Users who click Refresh later may never see
+  it; CI no longer clicks the button. Reproduce locally before changing anything.
+- [x] **30. Approve the first visual baselines.** *(Pages 1, 2, 4 and 5 approved from run 50330246051 (commit e8bce31). Page 3 is not: Desktop's cyclic reference dialog (issue 33) covers its table. Approve page 3 from the first clean run.)* After 29 is fixed, copy the
   page PNGs from a passing run into `tests/visual_baselines/`, so the
   regression test compares instead of skipping.
 
@@ -538,21 +583,21 @@ started.
 None of these are required. Every workflow still works, because deleting a
 folder that doesn't exist is harmless. They are clean-ups:
 
-- [ ] **`tests.yml` (`build-test-dashboard` job):** drop `rm -rf test_dashboard`
+- [x] **`tests.yml` (`build-test-dashboard` job):** drop `rm -rf test_dashboard`
   and its comment.
-- [ ] **`validate-report.yml`:**
+- [x] **`validate-report.yml`:**
   - drop `rm -rf test_dashboard` in `build`;
   - the `built/test_dashboard` download path in `fab-inspector` and
     `tabular-editor-bpa` was only a workaround and could go back to
     `test_dashboard`. Keeping `built/` is also fine and protects against a
-    future committed copy.
-- [ ] **`pbi-desktop-screenshots.yml`:** drop the `Remove-Item` guard in "Build the
+    future committed copy. *(Kept `built/`; comment updated.)*
+- [x] **`pbi-desktop-screenshots.yml`:** drop the `Remove-Item` guard in "Build the
   test dashboard".
-- [ ] **`pbi-service-export.yml`:** drop `rm -rf test_dashboard`.
-- [ ] **Guard against it coming back:** a short step in `pylint.yml` (or a pytest
+- [x] **`pbi-service-export.yml`:** drop `rm -rf test_dashboard`.
+- [x] **Guard against it coming back:** a short step in `pylint.yml` (or a pytest
   test) that fails if `git ls-files test_dashboard` is non-empty, since a
-  stale committed copy confused CI before.
-- [ ] **One shared build step:** four workflows each build the dashboard.
+  stale committed copy confused CI before. *(Step in `pylint.yml`'s ruff job.)*
+- [-] **One shared build step:** *(Not done: the build takes seconds, the Desktop job must rebuild anyway, and a reusable workflow ties together workflows that now run independently.)* four workflows each build the dashboard.
   - A reusable workflow (`.github/workflows/build-dashboard.yml`, `workflow_call`)
     could build it once and upload `test-dashboard-<sha>`.
   - The others then `needs:` it and download the artifact, so every job
@@ -560,7 +605,7 @@ folder that doesn't exist is harmless. They are clean-ups:
   - Caveat: the Desktop job runs on Windows, and the CSV paths inside the
     model are absolute. It must rebuild locally or rewrite the paths, so keep
     its own build step.
-- [ ] **Docs:** the example code in
+- [-] **Docs:** *(not needed)* the example code in
   `docs/example_dashboards/Test Dashboard/Testing Dashboard.qmd` is unaffected.
   Optionally add a line pointing readers to the `test-dashboard-<sha>` CI
   artifact, or to running `python src/test_script_prod.py`, to get a copy.

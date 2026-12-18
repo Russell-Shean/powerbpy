@@ -8,6 +8,22 @@ from powerbpy._helpers import check_colors, dax_column, pbi_literal
 from powerbpy.visual import _Visual
 
 
+def _percentile_dax(dataset_name, location_var, percentile, filtering_dax):
+    """DAX for one percentile of the map's coloured values.
+
+    The percentile is taken over one value per location: ``[Measure Value]``,
+    the same number the map colours. Taking it over the table's rows instead
+    breaks when a location has several rows (for example one per season and
+    no season is selected): the rows are smaller than the per-location sums,
+    so the bins would not match the colours. ``REMOVEFILTERS`` on the location
+    keeps a hovered or selected location from shrinking the set; other
+    filters, such as a season slicer, still apply.
+    """
+    location = dax_column(dataset_name, location_var)
+    return (f"CALCULATE ( PERCENTILEX.INC ( VALUES ( {location} ), [Measure Value], {percentile} ), "
+            f"REMOVEFILTERS ( {location} ){filtering_dax} )")
+
+
 class _ShapeMap(_Visual):
     """ A subclass of the visual class, this represents a shapemap"""
 
@@ -566,7 +582,6 @@ class _ShapeMap(_Visual):
                                                  dataset_file_path,
                                                  percentile_bin_breaks,
                                                  dataset_name,
-                                                 color_var,
                                                  location_var,
                                                  filtering_dax):
 
@@ -604,11 +619,11 @@ class _ShapeMap(_Visual):
             for i in range(bin_number):
 
                 if i == 0:
-                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i] * 100)} =  CALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile_bin_breaks[i]} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax} )\n')
-                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i +1] * 100)} = CALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile_bin_breaks[i+1]} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax}  )\n')
+                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i] * 100)} =  {_percentile_dax(dataset_name, location_var, percentile_bin_breaks[i], filtering_dax)}\n')
+                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i +1] * 100)} = {_percentile_dax(dataset_name, location_var, percentile_bin_breaks[i+1], filtering_dax)}\n')
 
                 else:
-                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i +1] * 100)} = CALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile_bin_breaks[i+1]} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax}  )\n')
+                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i +1] * 100)} = {_percentile_dax(dataset_name, location_var, percentile_bin_breaks[i+1], filtering_dax)}\n')
 
             for i in range(bin_number):
 
@@ -689,6 +704,8 @@ class _ShapeMap(_Visual):
         if not os.path.exists(dataset_file_path):
             raise ValueError(f"The {dataset_name} dataset doesn't exist yet! Try adding it using Dashboard.add_local_csv() or one of the other methods for adding datasets")
 
+        # The measures below change the model, so Desktop's data cache is stale.
+        self.dashboard._invalidate_data_cache()  # pylint: disable=protected-access
 
 
         # define a DAX statement for filtering the data
@@ -733,7 +750,7 @@ class _ShapeMap(_Visual):
 
             for percentile in percentile_bin_breaks:
                 file.write(f"\t\t VAR perc_{round(percentile * 100)} = \n")
-                file.write(f'\t\t\t\tCALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax} )\n')
+                file.write(f'\t\t\t\t{_percentile_dax(dataset_name, location_var, percentile, filtering_dax)}\n')
 
             ''' Notes taken from original DAX
 
@@ -822,7 +839,6 @@ class _ShapeMap(_Visual):
                                                      percentile_bin_breaks = percentile_bin_breaks,
                                                      dataset_file_path = dataset_file_path,
                                                      dataset_name = dataset_name,
-                                                     color_var = color_var,
                                                      location_var = location_var,
                                                      filtering_dax = filtering_dax)
 
@@ -835,7 +851,7 @@ class _ShapeMap(_Visual):
             # Create measures for percentiles
             for i in range(1, len(percentile_bin_breaks)):
                 file.write(f"\tmeasure '{round(percentile_bin_breaks[i] * 100)} percentile' = ```\n\n")
-                file.write(f'\t\t\t\tCALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile_bin_breaks[i]} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax}  )\n\t\t\t```\n')
+                file.write(f'\t\t\t\t{_percentile_dax(dataset_name, location_var, percentile_bin_breaks[i], filtering_dax)}\n\t\t\t```\n')
                 file.write("\t\tformatString: #,0.00\n")
                 file.write(f"\t\tlineageTag: {uuid.uuid4()!s}\n\n")
                 file.write('\t\tannotation PBI_FormatHint = {"isGeneralNumber":true}\n\n')

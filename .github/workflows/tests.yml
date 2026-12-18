@@ -82,8 +82,6 @@ jobs:
 
       - name: Build the dashboard
         run: |
-          # test_dashboard/ is committed as a sample; build a fresh copy instead
-          rm -rf test_dashboard
           python src/test_script_prod.py
 
       - name: Upload dashboard

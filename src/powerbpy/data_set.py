@@ -16,6 +16,7 @@ _DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 def _register_table(dashboard, table_name, lineage_tag):
     """Add a table to diagramLayout.json and to model.tmdl (ref table + PBI_QueryOrder)."""
+    dashboard._invalidate_data_cache()  # pylint: disable=protected-access
     with open(dashboard.diagram_layout_path, 'r', encoding="utf-8") as file:
         diagram_layout = json.load(file)
 

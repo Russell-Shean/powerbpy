@@ -3,12 +3,45 @@
 import json
 import os
 import shutil
+import subprocess
+import sys
+import tempfile
 import uuid
 from importlib import resources
 
 import pandas as pd  # pylint: disable=import-error
 
 from powerbpy._helpers import unquote_tmdl_name
+
+_REFRESH_HINT = (
+    "Power BI Desktop opens a new project without data (\"Some of the tables have incomplete "
+    "or no data\") until it has been refreshed once. On Windows, call "
+    "dashboard.refresh_with_desktop() after adding everything; or open the .pbip, click "
+    "Home > Refresh, then save. The data is cached from then on."
+)
+
+# Where Power BI Desktop is usually installed: the downloaded (MSI) version,
+# then the Microsoft Store app's launcher.
+_DESKTOP_CANDIDATES = (
+    os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Microsoft Power BI Desktop", "bin", "PBIDesktop.exe"),
+    os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WindowsApps", "PBIDesktopStore.exe"),
+)
+
+
+def _find_power_bi_desktop(path=None):
+    """Return the Power BI Desktop executable to launch, or raise FileNotFoundError."""
+    if path is not None:
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"Power BI Desktop wasn't found at {path}")
+        return path
+    for candidate in _DESKTOP_CANDIDATES:
+        if os.path.isfile(candidate):
+            return candidate
+    raise FileNotFoundError(
+        "Power BI Desktop wasn't found. Install it (Microsoft Store or "
+        "https://www.microsoft.com/power-platform/products/power-bi/desktop) "
+        "or pass pbi_desktop_path=."
+    )
 
 
 def _copy_resource_tree(source, destination):
@@ -168,6 +201,11 @@ class Dashboard:
         self.diagram_layout_path = os.path.join(self.semantic_model_folder_path, 'diagramLayout.json')
         self.tables_folder = os.path.join(self.sm_definition_folder, 'tables')
 
+        # Power BI Desktop's cache of the model's data, written when it saves
+        # the project. It must match the model definition, so powerbpy deletes
+        # it whenever it changes the model (see _invalidate_data_cache).
+        self.data_cache_path = os.path.join(self.semantic_model_folder_path, '.pbi', 'cache.abf')
+
     @classmethod
     def create(cls, file_path):
 
@@ -279,6 +317,8 @@ class Dashboard:
         with open(self.sm_platform_file_path,'w', encoding="utf-8") as file:
             json.dump(platform_file, file, indent = 2)
 
+        print(f"Created {self.pbip_file_path}\n{_REFRESH_HINT}")
+
         return self
 
 
@@ -314,6 +354,76 @@ class Dashboard:
 
         return self
 
+
+    def _invalidate_data_cache(self):
+        '''Delete Power BI Desktop's data cache after the model changes.
+
+        A cache.abf written for an older model can stop Power BI Desktop from
+        opening the project, so every powerbpy method that changes the
+        semantic model calls this. Desktop then opens the project without
+        data until it is refreshed again (for example with
+        `Dashboard.refresh_with_desktop()`).
+        '''
+        if os.path.exists(self.data_cache_path):
+            os.remove(self.data_cache_path)
+
+    def refresh_with_desktop(self,
+                             *,
+                             pbi_desktop_path = None,
+                             timeout = 600):
+
+        '''Load the dashboard's data in Power BI Desktop and cache it, so the report opens with data
+
+        Parameters
+        ----------
+        pbi_desktop_path : str
+            Optional path to PBIDesktop.exe. By default the Microsoft Store version and then the downloaded version are tried.
+        timeout : int
+            Seconds to wait for Power BI Desktop to open, refresh and save before giving up. Defaults to 600.
+
+        Returns
+        -------
+        str
+            The path of the data cache that was written (`<report>.SemanticModel/.pbi/cache.abf`).
+
+        Notes
+        -----
+        - A .pbip project stores only the model's definition. Its data lives in a cache file that only Power BI Desktop can write, when it saves the project after a refresh. Without it, Desktop opens the report with empty visuals and the message "Some of the tables have incomplete or no data".
+        - This method copies the project to a temporary folder, opens the copy in Power BI Desktop, refreshes every table, saves, and closes that Desktop window. Only the cache file is copied back, so your project's files are left exactly as powerbpy wrote them. Other Power BI Desktop windows you have open are not touched.
+        - Call it after you've added all your datasets and measures: powerbpy deletes the cache whenever it changes the model, because a cache that doesn't match the model can stop Desktop from opening the project.
+        - Windows only. Needs Power BI Desktop and the SqlServer PowerShell module (`Install-Module SqlServer -Scope CurrentUser` in PowerShell). A Power BI Desktop window appears for a minute or two while it runs.
+        - Desktop's own `.gitignore` (copied into every new dashboard) keeps the cache out of git. To share a report that opens with data, share the folder including `.pbi/cache.abf`.
+        '''
+
+        if sys.platform != "win32":
+            raise OSError("refresh_with_desktop() needs Windows, because it runs Power BI Desktop.")
+
+        desktop = _find_power_bi_desktop(pbi_desktop_path)
+        powershell = shutil.which("powershell.exe") or shutil.which("powershell") or "powershell.exe"
+        script = resources.files("powerbpy").joinpath("desktop_resources/refresh_and_save.ps1")
+
+        with tempfile.TemporaryDirectory(prefix="powerbpy-refresh-", ignore_cleanup_errors=True) as temp_dir:
+            copy_folder = os.path.join(temp_dir, self.report_name)
+            shutil.copytree(self.project_folder_path, copy_folder, ignore=shutil.ignore_patterns("cache.abf"))
+            copy_pbip = os.path.join(copy_folder, f"{self.report_name}.pbip")
+            copy_cache = os.path.join(copy_folder, f"{self.report_name}.SemanticModel", ".pbi", "cache.abf")
+
+            with resources.as_file(script) as script_path:
+                result = subprocess.run(
+                    [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                     "-File", str(script_path), "-PbipPath", copy_pbip, "-PbiExe", desktop,
+                     "-TimeoutSeconds", str(int(timeout))],
+                    capture_output=True, text=True, timeout=int(timeout) + 120, check=False)
+
+            if result.returncode != 0 or not os.path.isfile(copy_cache):
+                details = (result.stderr.strip() or result.stdout.strip())[-2000:]
+                raise RuntimeError(f"Power BI Desktop couldn't refresh and save the dashboard: {details}")
+
+            os.makedirs(os.path.dirname(self.data_cache_path), exist_ok=True)
+            shutil.copyfile(copy_cache, self.data_cache_path)
+
+        print(f"Saved Power BI Desktop's data cache to {self.data_cache_path}")
+        return self.data_cache_path
 
     def new_page(self,
                  page_name,

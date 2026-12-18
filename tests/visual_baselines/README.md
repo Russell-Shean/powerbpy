@@ -17,3 +17,12 @@ Desktop draws the ribbon and panes around the page, so a Desktop update can
 change a screenshot without any change to powerbpy. Raise
 `VISUAL_DIFF_MAX_RATIO` in the workflow, or refresh the baselines, when that
 happens.
+
+## Current baselines
+
+`page1.png`, `page2.png`, `page4.png` and `page5.png` come from run
+50330246051 (commit e8bce31, Power BI Desktop on `windows-latest`, 1920x1080).
+`page3.png` is not approved yet: that run's page 3 screenshot has Desktop's
+"Refresh … cyclic reference" dialog over the table. Approve page 3 from the
+first run where it is clean (the workflow now opens the report with cached data
+and never clicks Desktop's Refresh button).

@@ -61,6 +61,14 @@ You'll need to enable some preview features in Power BI Desktop. Navigate to `Fi
 - To see an intro example of how to create dashboards using the package, see the [test dashboard](https://www.russellshean.com/powerbpy/example_dashboards/Test%20Dashboard/Testing%20Dashboard.html) tutorial.      
 - To see more example dashboards and the scripts used to create them, see the [example dashboards](https://www.russellshean.com/powerbpy/example_dashboards.html) section of the website. 
 
+## Opening the dashboard with its data
+A .pbip project stores the model's definition but not its data, so Power BI Desktop first opens a new dashboard with empty visuals and the message "Some of the tables have incomplete or no data". To load the data once and keep it:
+
+- On Windows, call `dashboard.refresh_with_desktop()` after adding everything. It opens a copy of the project in Power BI Desktop, refreshes it, saves, and copies Desktop's data cache (`.pbi/cache.abf`) into your project. It needs the SqlServer PowerShell module (`Install-Module SqlServer -Scope CurrentUser`).
+- Or open the .pbip yourself, click **Home > Refresh**, then save.
+
+powerbpy deletes the cache whenever it changes the model (adding a dataset or a shape map's measures), because a cache that doesn't match the model can stop Desktop from opening the project. Refresh again after those changes.
+
 ## Publishing
 The .pbip and .pbir formats can be tricky to publish to Power BI Service. See this [guide](https://www.russellshean.com/powerbpy/dashboard_publishing.html) for potential workarounds that let you continue publishing. 
 
