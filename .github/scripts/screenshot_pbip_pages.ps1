@@ -14,8 +14,7 @@
       4. waits until Desktop's local Analysis Services engine has a database
          holding all of the project's tables
       5. refreshes the data by clicking Desktop's own Home > Refresh button and
-         waits for the "Some of the tables have incomplete or no data." banner
-         to clear. A PBIP project has no cached data, so Desktop shows that
+         waits until every table has rows (COUNTROWS through the engine). A PBIP project has no cached data, so Desktop shows that
          banner until its own refresh runs. If the button can't be used, it
          falls back to a TMSL refresh sent straight to the engine (that loads
          the data but leaves the banner up)
@@ -164,6 +163,7 @@ function Wait-ForModel([string]$Port, [int]$ExpectedTables, [int]$TimeoutSeconds
                 $tables = [regex]::Matches($tablesXml, "<Name>(.+?)</Name>")
                 if ($tables.Count -ge $ExpectedTables) {
                     Write-Host "Model $db has $($tables.Count) tables"
+                    $script:ModelTables = @($tables | ForEach-Object { $_.Groups[1].Value })
                     return $db
                 }
             }
@@ -217,12 +217,17 @@ function Find-VisibleBanner([string]$LogPath = "") {
     return $visible
 }
 
-function Invoke-DesktopRefresh([int]$TimeoutSeconds, [string]$LogPath) {
-    # Click Home > Refresh and wait until Desktop's refresh dialog has closed
-    # and the "incomplete or no data" banner is gone. Returns $true on success.
+function Invoke-DesktopRefresh([string]$LogPath) {
+    # Click Home > Refresh (and "Schema and data" if its drop-down opens).
+    # Returns $true if a refresh was started; Wait-ForData decides whether it
+    # actually loaded the data.
     Add-Content -Path $LogPath -Value "--- banner before refresh"
     Find-VisibleBanner -LogPath $LogPath | Out-Null
-    $button = Find-DesktopElement "Refresh" ([System.Windows.Automation.ControlType]::Button)
+    $button = $null
+    for ($i = 0; $i -lt 10 -and -not $button; $i++) {
+        $button = Find-DesktopElement "Refresh" ([System.Windows.Automation.ControlType]::Button)
+        if (-not $button) { Start-Sleep -Seconds 1 }
+    }
     if (-not $button) {
         Add-Content -Path $LogPath -Value "Refresh button not found"
         return $false
@@ -244,24 +249,38 @@ function Invoke-DesktopRefresh([int]$TimeoutSeconds, [string]$LogPath) {
         $how = Invoke-UiElement $menuItem
         Add-Content -Path $LogPath -Value "Refresh menu item '$($menuItem.Current.Name)' $how at $(Get-Date -Format o)"
     }
-    # Give the refresh time to start before checking whether it has finished
-    Start-Sleep -Seconds 15
+    return $true
+}
+
+function Wait-ForData([string]$Port, [string]$Database, [string[]]$Tables, [int]$TimeoutSeconds, [string]$LogPath) {
+    # The only reliable sign a refresh has finished: every table has rows.
+    # Polls COUNTROWS for all tables; returns $true when none is empty.
+    $columns = for ($i = 0; $i -lt $Tables.Count; $i++) {
+        $name = $Tables[$i].Replace("'", "''")
+        "`"t$i`", COUNTROWS('$name')"
+    }
+    $query = "EVALUATE ROW(" + ($columns -join ", ") + ")"
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
-        $dialog = @(Get-DesktopWindows | Where-Object {
-            try { $_.Current.Name -like "*Refresh*" } catch { $false } })
-        $banner = Find-VisibleBanner
-        if ($dialog.Count -eq 0 -and -not $banner) {
-            Add-Content -Path $LogPath -Value "Refresh finished at $(Get-Date -Format o); no visible banner"
-            Add-Content -Path $LogPath -Value "--- banner after refresh"
-            Find-VisibleBanner -LogPath $LogPath | Out-Null
-            return $true
+        try {
+            $xml = Invoke-ASCmd -Server "localhost:$Port" -Database $Database -Query $query
+            $counts = @()
+            for ($i = 0; $i -lt $Tables.Count; $i++) {
+                $match = [regex]::Match($xml, "<_x005B_t${i}_x005D_>(\d+)</")
+                $counts += $(if ($match.Success) { [int64]$match.Groups[1].Value } else { 0 })
+            }
+            $summary = ($Tables | ForEach-Object -Begin { $j = 0 } -Process { "$_=$($counts[$j])"; $j++ }) -join ", "
+            if (@($counts | Where-Object { $_ -eq 0 }).Count -eq 0) {
+                Add-Content -Path $LogPath -Value "data loaded at $(Get-Date -Format o): $summary"
+                return $true
+            }
+            Add-Content -Path $LogPath -Value "waiting for data $(Get-Date -Format o): $summary"
         }
-        Start-Sleep -Seconds 5
+        catch {
+            Add-Content -Path $LogPath -Value "row count query failed $(Get-Date -Format o): $_"
+        }
+        Start-Sleep -Seconds 10
     }
-    Add-Content -Path $LogPath -Value "--- banner at timeout"
-    Find-VisibleBanner -LogPath $LogPath | Out-Null
-    Add-Content -Path $LogPath -Value "Refresh did not finish within $TimeoutSeconds s (dialog open: $($dialog.Count -gt 0), banner: $([bool]$banner))"
     return $false
 }
 
@@ -432,10 +451,20 @@ foreach ($pageId in $pageIds) {
             $port = Wait-ForAsPort -Since $launchedAt -TimeoutSeconds $ModelTimeoutSeconds
             $db = Wait-ForModel -Port $port -ExpectedTables $expectedTables `
                 -TimeoutSeconds $ModelTimeoutSeconds -LogPath "$prefix-engine.txt"
-            if (-not (Invoke-DesktopRefresh -TimeoutSeconds $ModelTimeoutSeconds -LogPath "$prefix-refresh.txt")) {
-                Write-Warning "Desktop's Refresh didn't complete; falling back to a TMSL refresh"
+            $refreshLog = "$prefix-refresh.txt"
+            $started = Invoke-DesktopRefresh -LogPath $refreshLog
+            if (-not ($started -and (Wait-ForData -Port $port -Database $db -Tables $script:ModelTables `
+                        -TimeoutSeconds $ModelTimeoutSeconds -LogPath $refreshLog))) {
+                Write-Warning "Desktop's Refresh didn't load the data; falling back to a TMSL refresh"
+                Add-Content -Path $refreshLog -Value "falling back to TMSL refresh"
                 Invoke-ModelRefresh -Port $port -Database $db -LogPath "$prefix-engine.txt"
+                if (-not (Wait-ForData -Port $port -Database $db -Tables $script:ModelTables `
+                            -TimeoutSeconds $ModelTimeoutSeconds -LogPath $refreshLog)) {
+                    throw "Tables are still empty after refreshing (see $refreshLog)"
+                }
             }
+            Add-Content -Path $refreshLog -Value "--- banner after refresh"
+            Find-VisibleBanner -LogPath $refreshLog | Out-Null
             if ($DaxQueryFile -and -not (Test-Path $daxResults)) {
                 Invoke-DaxQueries -Port $port -Database $db -QueryFile $DaxQueryFile -OutPath $daxResults
             }
