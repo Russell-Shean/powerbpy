@@ -4,8 +4,6 @@
 
 import pytest
 
-import known_bugs
-
 BASE = {"visual_id": "chart", "data_source": "colony", "chart_title": "Lost colonies",
         "x_axis_title": "Year", "y_axis_title": "Colonies", "x_axis_var": "year",
         "y_axis_var": "colony_lost", "y_axis_var_aggregation_type": "Sum",
@@ -66,7 +64,6 @@ def test_sum_aggregation_code(data_page, visual_json):
 
 
 @pytest.mark.parametrize("aggregation", ["Avg", "Count", "Min", "Max"])
-@known_bugs.xfail(known_bugs.CHART_AGGREGATION)
 def test_aggregation_code_matches_type(data_page, visual_json, aggregation):
     chart = data_page.add_chart(**{**BASE, "y_axis_var_aggregation_type": aggregation})
     function = visual_json(chart)["visual"]["query"]["queryState"]["Y"]["projections"][0][

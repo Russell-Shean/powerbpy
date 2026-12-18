@@ -3,6 +3,7 @@
 # pylint: disable=missing-function-docstring, redefined-outer-name, unused-argument, use-implicit-booleaness-not-comparison
 
 import io
+import json
 import os
 import re
 import uuid
@@ -13,7 +14,6 @@ import pytest
 
 from powerbpy import dataset_csv
 
-import known_bugs
 import pbi_checks
 from conftest import read_json
 
@@ -49,15 +49,22 @@ def test_table_header(dashboard, csv_file):
     uuid.UUID(dataset.dataset_id)
 
 
-@pytest.mark.parametrize("column", ["year", "count"])
-def test_numeric_columns(dashboard, csv_file, column):
+@pytest.mark.parametrize(("column", "data_type"), [("year", "int64"), ("count", "double")])
+def test_numeric_columns(dashboard, csv_file, column, data_type):
     dashboard.add_local_csv(str(csv_file))
     block = column_block(table_text(dashboard), column)
-    assert "dataType: double" in block
-    assert "summarizeBy: sum" in block
+    assert f"dataType: {data_type}" in block
+    # Visuals pick their own aggregation; the Best Practice Analyzer wants "none"
+    assert "summarizeBy: none" in block
 
 
-@known_bugs.xfail(known_bugs.PANDAS3_TEXT_COLUMNS, condition=known_bugs.PANDAS_3)
+def test_boolean_column(dashboard, tmp_path):
+    path = tmp_path / "flags.csv"
+    path.write_text("flag\nTrue\nFalse\n", encoding="utf-8")
+    dashboard.add_local_csv(str(path))
+    assert "dataType: boolean" in column_block(table_text(dashboard, "flags"), "flag")
+
+
 def test_text_column(dashboard, csv_file):
     dashboard.add_local_csv(str(csv_file))
     block = column_block(table_text(dashboard), "label")
@@ -65,7 +72,6 @@ def test_text_column(dashboard, csv_file):
     assert "summarizeBy: none" in block
 
 
-@known_bugs.xfail(known_bugs.PANDAS3_TEXT_COLUMNS, condition=known_bugs.PANDAS_3)
 def test_date_column(dashboard, csv_file):
     dashboard.add_local_csv(str(csv_file))
     block = column_block(table_text(dashboard), "day")
@@ -93,7 +99,7 @@ def test_model_and_diagram_are_updated(dashboard, csv_file):
     dataset = dashboard.add_local_csv(str(csv_file))
     model = Path(dashboard.model_path).read_text(encoding="utf-8")
     assert "ref table things" in model
-    assert "'things'" in re.search(r"annotation PBI_QueryOrder = (.*)", model).group(1)
+    assert json.loads(re.search(r"annotation PBI_QueryOrder = (.*)", model).group(1)) == ["things"]
     nodes = read_json(dashboard.diagram_layout_path)["diagrams"][0]["nodes"]
     assert {"nodeIndex": "things", "nodeLineageTag": dataset.dataset_id}.items() <= nodes[-1].items()
 
@@ -104,7 +110,7 @@ def test_two_csvs_keep_query_order(dashboard, csv_file, tmp_path):
     dashboard.add_local_csv(str(csv_file))
     dashboard.add_local_csv(str(other))
     model = Path(dashboard.model_path).read_text(encoding="utf-8")
-    assert "['things', 'other']" in model
+    assert 'annotation PBI_QueryOrder = ["things", "other"]' in model
 
 
 def test_column_names_with_spaces_are_quoted(dashboard, tmp_path):
@@ -115,7 +121,6 @@ def test_column_names_with_spaces_are_quoted(dashboard, tmp_path):
     assert pbi_checks.check_tmdl_syntax(dashboard.project_folder_path) == []
 
 
-@known_bugs.xfail(known_bugs.LITERAL_QUOTES)
 def test_column_name_with_apostrophe(dashboard, tmp_path):
     path = tmp_path / "quoted.csv"
     path.write_text("it's,b\n1,2\n", encoding="utf-8")
@@ -191,13 +196,11 @@ def test_blob_declined_key_raises(dashboard, azure, monkeypatch):
         blob(dashboard, use_saved_storage_key=True)
 
 
-@known_bugs.xfail(known_bugs.BLOB_WARNINGS_SHADOWED)
 def test_blob_warns_about_hard_coded_key(dashboard, azure):
     with pytest.warns(UserWarning, match="DO NOT HARD CODE"):
         blob(dashboard, tenant_id="t", storage_account_key="secret")
 
 
-@known_bugs.xfail(known_bugs.BLOB_PATH_MADE_ABSOLUTE)
 def test_blob_requests_the_blob_path(dashboard, azure):
     blob(dashboard, data_path="folder/things.csv", tenant_id="t")
     assert azure["client"].call_args.kwargs["file_path"] == "folder/things.csv"
@@ -220,19 +223,16 @@ def test_default_datetable_after_csv(dashboard, csv_file):
     assert tmdl.dataset_id == tables["DateTable"]["lineageTag"]
 
 
-@known_bugs.xfail(known_bugs.DATETABLE_NAME)
 def test_default_datetable_is_referenced_by_name(dashboard, csv_file):
     dashboard.add_local_csv(str(csv_file))
     dashboard.add_tmdl()
     assert "DateTable" in pbi_checks.parse_model_refs(dashboard.project_folder_path)
 
 
-@known_bugs.xfail(known_bugs.DATETABLE_NEEDS_TABLES_FOLDER)
 def test_default_datetable_on_new_dashboard(dashboard):
     dashboard.add_tmdl()
 
 
-@known_bugs.xfail(known_bugs.CUSTOM_TMDL_MOVED)
 def test_custom_tmdl_file(dashboard, csv_file, tmp_path):
     dashboard.add_local_csv(str(csv_file))
     custom = tmp_path / "custom.tmdl"

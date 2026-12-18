@@ -4,8 +4,8 @@
 '''
 
 import json
-import os
-import shutil
+
+from powerbpy._helpers import pbi_literal
 
 
 class _BackgroundImage:
@@ -62,48 +62,11 @@ class _BackgroundImage:
         self.dashboard = page.dashboard
 
 
-        if not isinstance(alpha, int) or not 1 <= alpha <= 100:
+        if isinstance(alpha, bool) or not isinstance(alpha, int) or not 1 <= alpha <= 100:
             raise ValueError("alpha must be an integer between 1–100")
 
-        # file paths
-        # Convert dashboard path to an absolute path if a relative path was provided
-        img_name = os.path.basename(img_path)
-
-        # This is the location of the image within the dashboard
-        registered_img_path = os.path.join(self.dashboard.registered_resources_folder, img_name)
-
-
-
-        # Upload image to dashboard's registered resources ---------------------------------------------------
-
-        # create registered resources folder if it doesn't exist
-        if not os.path.exists(self.dashboard.registered_resources_folder):
-            os.makedirs(self.dashboard.registered_resources_folder)
-
-        # move image to registered resources folder
-        shutil.copy(img_path, registered_img_path)
-
-        # add new registered resource (the image) to report.json ----------------------------------------------
-        with open(self.dashboard.report_json_path,'r', encoding="utf-8") as file:
-            report_json = json.load(file)
-
-        # add the image as an item to the registered resources items list
-        for pack in report_json["resourcePackages"]:
-            if pack["name"] == "RegisteredResources":
-                existing_paths = {item.get("path") for item in pack.get("items", [])}
-
-                if img_name not in existing_paths:
-                    pack["items"].append(
-                        {
-                            "name": img_name,
-                            "path": img_name,
-                            "type": "Image"
-                            }
-                            )
-
-        # write to file
-        with open(self.dashboard.report_json_path,'w', encoding="utf-8") as file:
-            json.dump(report_json, file, indent = 2)
+        # Copy the image into the report and register it (once) in report.json
+        img_name = self.dashboard._register_resource(img_path, "Image")  # pylint: disable=protected-access
 
         # Add image to page -------------------------------------------------------------------------------
         with open(self.page.page_json_path,'r', encoding="utf-8") as file:
@@ -118,7 +81,7 @@ class _BackgroundImage:
                             "name": {
                                 "expr": {
                                     "Literal": {
-                                        "Value": f"'{img_name}'"
+                                        "Value": pbi_literal(img_name)
                                         }
                                         }
                                     },
@@ -136,7 +99,7 @@ class _BackgroundImage:
                                 "scaling": {
                                     "expr": {
                                         "Literal": {
-                                            "Value": f"'{scaling_method}'"
+                                            "Value": pbi_literal(scaling_method)
                                             }
                                             }
                                             }

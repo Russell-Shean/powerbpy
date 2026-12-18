@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-import known_bugs
 from conftest import read_json
 
 GEOJSON = "2019_53_WA_Counties9467365124727016.json"
@@ -63,7 +62,6 @@ def test_missing_dataset_raises(page, map_args):
         page.add_shape_map(**map_args, **PERCENTILE)
 
 
-@known_bugs.xfail(known_bugs.MISSING_DATASET_MESSAGE)
 def test_missing_dataset_message_names_dataset(page, map_args):
     with pytest.raises(ValueError, match="The wa_bigfoot_by_county dataset"):
         page.add_shape_map(**map_args, **PERCENTILE)
@@ -88,7 +86,6 @@ def test_shape_file_is_copied_and_registered(data_dashboard, map_args):
     assert GEOJSON in [i["name"] for i in package["items"]]
 
 
-@known_bugs.xfail(known_bugs.DUPLICATE_SHAPE_RESOURCE)
 def test_shape_file_is_registered_once(data_dashboard, map_args):
     page = data_dashboard.new_page("Maps")
     page.add_shape_map(**map_args, **STATIC)
@@ -106,7 +103,7 @@ def test_percentile_map_adds_measures(data_dashboard, map_args):
     for name in ("'Measure Value'", "'Bin Assignment Measure'", "'Bin 1 Range'", "'Bin 3 Range'",
                  "'Empty Bin'", "'33 percentile'", "'66 percentile'", "'100 percentile'"):
         assert f"measure {name}" in text
-    assert "PERCENTILE.INC (wa_bigfoot_by_county[count], 0.33 )" in text
+    assert "PERCENTILE.INC ('wa_bigfoot_by_county'[count], 0.33 )" in text
     assert "'Bin 4 Range'" not in text
 
 
@@ -135,7 +132,6 @@ def test_percentile_legend(data_dashboard, map_args):
         assert measure["Property"] == f"Bin {i} Range"
 
 
-@known_bugs.xfail(known_bugs.STATIC_MAP_LEGEND)
 def test_static_legend(data_page, map_args):
     data_page.add_shape_map(**{**map_args, "add_legend": True}, **STATIC)
 
@@ -145,7 +141,7 @@ def test_data_filtering_condition(data_dashboard, map_args):
     shape_map._add_bin_measures(  # pylint: disable=protected-access
         dataset_name="wa_bigfoot_by_county", color_var="count", location_var="county",
         percentile_bin_breaks=[0, 0.5, 1], data_filtering_condition={"season": "Summer"})
-    assert 'wa_bigfoot_by_county[season] == "Summer"' in _table_text(data_dashboard)
+    assert "'wa_bigfoot_by_county'[season] == \"Summer\"" in _table_text(data_dashboard)
 
 
 @pytest.mark.parametrize("condition", [["season", "Summer"], {"a": 1, "b": 2}, {1: "x"}])

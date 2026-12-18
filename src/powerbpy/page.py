@@ -65,9 +65,6 @@ class _Page:
         self.page_folder = os.path.join(self.dashboard.pages_folder, self.page_id)
         self.page_json_path = os.path.join(self.page_folder, "page.json")
 
-        if not os.path.exists(self.page_folder):
-            os.makedirs(self.page_folder)
-
         # Add subfolders for visuals and stuff
         self.visuals_folder = os.path.join(self.page_folder, "visuals")
 
@@ -158,7 +155,7 @@ class _Page:
         y_axis_var : str
             Column name of a column from data_source that you want to use for the y axis of the chart
         y_axis_var_aggregation_type : str
-            Type of aggregation method you want to use to summarize y axis variable. Available options include" ["Sum", "Count", "Average"]
+            Type of aggregation method you want to use to summarize y axis variable. Options: "Sum", "Avg" (or "Average"), "Count", "Min", "Max", "CountNonNull", "Median", "StandardDeviation", "Variance".
         x_position : int
             The x coordinate of where you want to put the chart on the page. The origin is the page's top left corner.
         y_position : int
@@ -216,6 +213,7 @@ class _Page:
                  tab_order=-1001,
                  parent_group_id=None,
                  alt_text="A text box",
+                 text_align="left",
                  font_weight = "bold",
                  font_size=32,
                  font_color="#000000",
@@ -244,6 +242,8 @@ class _Page:
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
         tab_order : int
             The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions).
+        text_align : str
+            Horizontal alignment of the text: "left", "center" or "right". Defaults to "left".
         font_weight : str
             This is an option to change the font's weight. Defaults to bold.
         font_size : int
@@ -275,6 +275,7 @@ class _Page:
                  tab_order=tab_order,
                  parent_group_id=parent_group_id,
                  alt_text=alt_text,
+                 text_align=text_align,
                  font_weight=font_weight,
                  font_size=font_size,
                  font_color=font_color,

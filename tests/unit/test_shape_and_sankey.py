@@ -4,8 +4,6 @@
 
 import pytest
 
-import known_bugs
-
 SHAPE = {"visual_id": "shape", "shape_type": "arrow", "x_position": 0, "y_position": 0,
          "height": 100, "width": 200}
 
@@ -94,7 +92,6 @@ def test_sankey_wrong_color_count_raises(data_page):
         data_page.add_sanky_chart(**SANKEY, link_colors=["#000000"])
 
 
-@known_bugs.xfail(known_bugs.ORPHAN_VISUAL_FOLDER)
 def test_sankey_can_be_retried_after_error(data_page):
     with pytest.raises(ValueError):
         data_page.add_sanky_chart(**SANKEY, link_colors=["#000000"])

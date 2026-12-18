@@ -2,7 +2,6 @@
 
 # pylint: disable=missing-function-docstring, redefined-outer-name, unused-argument, use-implicit-booleaness-not-comparison
 
-import known_bugs
 
 TABLE = {"visual_id": "table", "data_source": "sales_final_dataset",
          "variables": ["Name", "Sales First 180 Days", "Starting Size"],
@@ -47,7 +46,6 @@ def test_table_title(data_page, visual_json):
     assert literal(title["fontSize"]) == "18D"
 
 
-@known_bugs.xfail(known_bugs.COLUMN_WIDTHS_IGNORED)
 def test_table_column_widths(data_page, visual_json):
     data = visual_json(data_page.add_table(**TABLE, column_widths={"Name": 150}))
     widths = data["visual"]["objects"]["columnWidth"]

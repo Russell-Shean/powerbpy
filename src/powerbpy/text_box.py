@@ -1,7 +1,7 @@
 """ A subset of the Visual class. This represents text boxes"""
 
-import json
 
+from powerbpy._helpers import check_color
 from powerbpy.visual import _Visual
 
 
@@ -74,6 +74,8 @@ class _TextBox(_Visual):
         This function creates a new text box on a page.
         '''
 
+        check_color("font_color", font_color)
+
         super().__init__(page=page,
                   visual_id=visual_id,
 
@@ -124,5 +126,4 @@ class _TextBox(_Visual):
 
 
         # Write out the new json
-        with open(self.visual_json_path, "w", encoding="utf-8") as file:
-            json.dump(self.visual_json, file, indent = 2)
+        self._save()

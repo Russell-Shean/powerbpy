@@ -2,9 +2,9 @@
 
 import json
 import os
-import shutil
 import uuid
 
+from powerbpy._helpers import check_colors, dax_column, pbi_literal
 from powerbpy.visual import _Visual
 
 
@@ -97,6 +97,7 @@ class _ShapeMap(_Visual):
         # checks --------------------------------------------------------------------------------------------------------------
         if not isinstance(color_palette, list):
             raise TypeError("color_palette should be a list! Please pass a list of hex codes")
+        check_colors("color_palette", color_palette)
 
         if percentile_bin_breaks is not None and filtering_var is None:
             raise ValueError("You must provide a filtering_var when using percentile_bin_breaks. If you want percentile breaks on static data, calculate percentiles in python and then pass them to static_bin_breaks")
@@ -146,40 +147,8 @@ class _ShapeMap(_Visual):
                   background_color_alpha=background_color_alpha)
 
 
-        # Upload shape file to dashboard's registered resources ---------------------------------------------------
-        # create registered resources folder if it doesn't exist
-        if not os.path.exists(self.dashboard.registered_resources_folder):
-            os.makedirs(self.dashboard.registered_resources_folder)
-
-
-        # This is the location of the fhape file within the dashboard
-        shape_name = os.path.basename(shape_file_path)
-
-        registered_shape_path = os.path.join(self.dashboard.registered_resources_folder, shape_name)
-
-        # move shape file to registered resources folder
-        shutil.copy(shape_file_path, registered_shape_path)
-
-        # add new registered resource (the shape file) to report.json ----------------------------------------------
-        with open(self.dashboard.report_json_path,'r', encoding="utf-8") as file:
-            report_json = json.load(file)
-
-
-        # add the shape file as an item to the registered resources items list
-        for resource_package in report_json["resourcePackages"]:
-            if resource_package["name"] == "RegisteredResources":
-                resource_package["items"].append(
-                                                    {
-                                                                        "name": shape_name,
-                                                                        "path": shape_name,
-                                                                        "type": "ShapeMap"
-                                                                     }
-                                                            )
-
-
-        # write to file
-        with open(self.dashboard.report_json_path,'w', encoding="utf-8") as file:
-            json.dump(report_json, file, indent = 2)
+        # Copy the shape file into the report and register it (once) in report.json
+        shape_name = self.dashboard._register_resource(shape_file_path, "ShapeMap")  # pylint: disable=protected-access
 
 
         # If percentile breaks are provided, calculate the associated measures
@@ -287,7 +256,7 @@ class _ShapeMap(_Visual):
                                     "name": {
                                         "expr": {
                                             "Literal": {
-                                                "Value": f"'{shape_name}'"
+                                                "Value": pbi_literal(shape_name)
                                             }
                                         }
                                     },
@@ -403,7 +372,7 @@ class _ShapeMap(_Visual):
                     },
                     "Value": {
                         "Literal": {
-                            "Value": f"'{color}'"
+                            "Value": pbi_literal(color)
                             }}
                 })
 
@@ -436,7 +405,7 @@ class _ShapeMap(_Visual):
                                         },
                                         "Value": {
                                             "Literal": {
-                                                "Value": f"'{color}'"
+                                                "Value": pbi_literal(color)
                                             }
                                         }
                                     },)
@@ -541,7 +510,7 @@ class _ShapeMap(_Visual):
                 # add text box legends for static maps
                 if static_bin_breaks is not None:
                     self.page.add_text_box(text = f"{static_bin_breaks[i]} - {static_bin_breaks[i + 1]}",
-                                     text_box_id = f"{visual_id}_legend_box{i + 1}",
+                                     visual_id = f"{visual_id}_legend_box{i + 1}",
                                      height = legend_height,
                                      width = box_width,
 
@@ -587,8 +556,7 @@ class _ShapeMap(_Visual):
 
 
         # Write out the new json
-        with open(self.visual_json_path, "w", encoding="utf-8") as file:
-            json.dump(self.visual_json, file, indent = 2)
+        self._save()
 
 
 
@@ -636,16 +604,16 @@ class _ShapeMap(_Visual):
             for i in range(bin_number):
 
                 if i == 0:
-                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i] * 100)} =  CALCULATE ( PERCENTILE.INC ({dataset_name}[{color_var}], {percentile_bin_breaks[i]} ), REMOVEFILTERS({dataset_name}[{location_var}]){filtering_dax} )\n')
-                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i +1] * 100)} = CALCULATE ( PERCENTILE.INC ({dataset_name}[{color_var}], {percentile_bin_breaks[i+1]} ), REMOVEFILTERS({dataset_name}[{location_var}]){filtering_dax}  )\n')
+                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i] * 100)} =  CALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile_bin_breaks[i]} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax} )\n')
+                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i +1] * 100)} = CALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile_bin_breaks[i+1]} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax}  )\n')
 
                 else:
-                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i +1] * 100)} = CALCULATE ( PERCENTILE.INC ({dataset_name}[{color_var}], {percentile_bin_breaks[i+1]} ), REMOVEFILTERS({dataset_name}[{location_var}]){filtering_dax}  )\n')
+                    file.write(f'\t\t\tVAR perc_{round(percentile_bin_breaks[i +1] * 100)} = CALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile_bin_breaks[i+1]} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax}  )\n')
 
             for i in range(bin_number):
 
                 if i == 0:
-                    file.write(f'\t\t\tVAR bin{i +1}_LB = perc_{round(percentile_bin_breaks[i] * 100)}')
+                    file.write(f'\t\t\tVAR bin{i +1}_LB = perc_{round(percentile_bin_breaks[i] * 100)}\n')
                     file.write(f'\t\t\tVAR bin{i +1}_UB = IF ( perc_{round(percentile_bin_breaks[i] * 100)} == perc_{round(percentile_bin_breaks[i+1] * 100)}, bin{i+1}_LB + 0.01, ROUND( perc_{round(percentile_bin_breaks[i+1] * 100)}, 2) )\n')
 
                 else:
@@ -654,7 +622,8 @@ class _ShapeMap(_Visual):
 
             file.write("\t\t\tRETURN\n")
             file.write(f'\t\t\tbin{bin_number}_LB & "-" & bin{bin_number}_UB\n')
-            file.write(f'\t\tlineageTag: {uuid.uuid4()!s}\n')
+            file.write('\t\tformatString: General\n')
+            file.write(f'\t\tlineageTag: {uuid.uuid4()!s}\n\n')
 
 
     # pylint: disable=too-many-arguments, pointless-string-statement
@@ -718,7 +687,7 @@ class _ShapeMap(_Visual):
 
         #check to make sure the dataset exists
         if not os.path.exists(dataset_file_path):
-            raise ValueError("The {dataset_name} dataset doesn't exist yet! Try adding it using Dashboard.add_local_csv() or one of the other methods for adding datasets")
+            raise ValueError(f"The {dataset_name} dataset doesn't exist yet! Try adding it using Dashboard.add_local_csv() or one of the other methods for adding datasets")
 
 
 
@@ -730,13 +699,14 @@ class _ShapeMap(_Visual):
 
         else:
             for column, value in data_filtering_condition.items():
-                filtering_dax = f', {dataset_name}[{column}] == "{value}"'
+                filtering_dax = f', {dax_column(dataset_name, column)} == "{str(value).replace(chr(34), chr(34) * 2)}"'
 
 
         # append a new measure for the total to the dataset
         with open(dataset_file_path, 'a', encoding="utf-8") as file:
             #file.write("\n\n --------------   Begin auto generated stuff -------------------\n\n")
-            file.write(f"\tmeasure 'Measure Value' = CALCULATE ( SUM ( {dataset_name}[{color_var}]{filtering_dax} ))\n")
+            file.write(f"\tmeasure 'Measure Value' = CALCULATE ( SUM ( {dax_column(dataset_name, color_var)}{filtering_dax} ))\n")
+            file.write('\t\tformatString: #,0.00\n')
             file.write(f'\t\tlineageTag: {uuid.uuid4()!s}\n')
             file.write('\t\tannotation PBI_FormatHint = {"isGeneralNumber":true}\n\n')
 
@@ -763,7 +733,7 @@ class _ShapeMap(_Visual):
 
             for percentile in percentile_bin_breaks:
                 file.write(f"\t\t VAR perc_{round(percentile * 100)} = \n")
-                file.write(f'\t\t\t\tCALCULATE ( PERCENTILE.INC ({dataset_name}[{color_var}], {percentile} ), REMOVEFILTERS({dataset_name}[{location_var}]){filtering_dax} )\n')
+                file.write(f'\t\t\t\tCALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax} )\n')
 
             ''' Notes taken from original DAX
 
@@ -844,7 +814,9 @@ class _ShapeMap(_Visual):
 
             '''
             # Generate bin ranges for each of the different bins we've been defining
-            # see function definition above
+            # see function definition above. _generate_bin_ranges opens the same
+            # file again, so flush what has been written so far first.
+            file.flush()
             for i in range(1,len(percentile_bin_breaks)):
                 self._generate_bin_ranges(           bin_number=i,
                                                      percentile_bin_breaks = percentile_bin_breaks,
@@ -857,11 +829,13 @@ class _ShapeMap(_Visual):
             # Create an empty bin measure
             file.write("\tmeasure 'Empty Bin' =\n\n")
             file.write('\t\t\t"No Data"\n')
+            file.write("\t\tformatString: General\n")
             file.write(f"\t\tlineageTag: {uuid.uuid4()!s}\n\n")
 
             # Create measures for percentiles
             for i in range(1, len(percentile_bin_breaks)):
                 file.write(f"\tmeasure '{round(percentile_bin_breaks[i] * 100)} percentile' = ```\n\n")
-                file.write(f'\t\t\t\tCALCULATE ( PERCENTILE.INC ({dataset_name}[{color_var}], {percentile_bin_breaks[i]} ), REMOVEFILTERS({dataset_name}[{location_var}]){filtering_dax}  )\n\t\t\t```\n')
+                file.write(f'\t\t\t\tCALCULATE ( PERCENTILE.INC ({dax_column(dataset_name, color_var)}, {percentile_bin_breaks[i]} ), REMOVEFILTERS({dax_column(dataset_name, location_var)}){filtering_dax}  )\n\t\t\t```\n')
+                file.write("\t\tformatString: #,0.00\n")
                 file.write(f"\t\tlineageTag: {uuid.uuid4()!s}\n\n")
                 file.write('\t\tannotation PBI_FormatHint = {"isGeneralNumber":true}\n\n')

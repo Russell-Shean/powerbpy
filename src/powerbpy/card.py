@@ -4,8 +4,8 @@
 '''
 
 
-import json
 
+from powerbpy._helpers import check_color, pbi_literal
 from powerbpy.visual import _Visual
 
 
@@ -78,6 +78,8 @@ class _Card(_Visual):
         This function creates a new card on a page.
         '''
 
+
+        check_color("font_color", font_color)
 
         super().__init__(page=page,
                   visual_id=visual_id,
@@ -169,7 +171,7 @@ class _Card(_Visual):
                                 "color": {
                                     "expr": {
                                         "Literal": {
-                                            "Value": f"'{font_color}'"
+                                            "Value": pbi_literal(font_color)
 
                                         }
                                     }
@@ -195,5 +197,4 @@ class _Card(_Visual):
             ]
 
         # Write out the new json
-        with open(self.visual_json_path, "w", encoding="utf-8") as file:
-            json.dump(self.visual_json, file, indent = 2)
+        self._save()

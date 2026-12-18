@@ -5,12 +5,14 @@
 
 import getpass
 import re
+import warnings as _warnings
 
 import keyring  # pylint: disable=import-error
 import pandas as pd  # pylint: disable=import-error
 from azure.identity import InteractiveBrowserCredential  # pylint: disable=import-error
 from azure.storage.filedatalake import DataLakeFileClient  # pylint: disable=import-error
 
+from powerbpy._helpers import m_string, tmdl_name
 from powerbpy.data_set import _DataSet
 
 
@@ -43,20 +45,16 @@ class _LocalCsv(_DataSet):
         #print(f"column attributes:\n {col_attributes}\n\n")
 
         # define tricky bits of code
-        replacement_values =  '", "'.join(self.col_attributes["col_names"])
-        formatted_column_details = ', '.join(map(str, self.col_attributes["col_deets"]))
-
-        # for debugging:
-        #print(f"Replacement values:\n {replacement_values}\n\n")
-        #print(f"formatted_column_details values:\n {formatted_column_details}\n\n")
+        replacement_values = ", ".join(m_string(name) for name in self.col_attributes["col_names"])
+        formatted_column_details = ', '.join(self.col_attributes["col_deets"])
 
         with open(self.dataset_file_path, 'a', encoding="utf-8") as file:
-            file.write(f'\tpartition {self.dataset_name} = m\n')
+            file.write(f'\tpartition {tmdl_name(self.dataset_name)} = m\n')
             file.write('\t\tmode: import\n\t\tsource =\n\t\t\t\tlet\n')
-            file.write(f'\t\t\t\t\tSource = Csv.Document(File.Contents("{self.data_path_reversed}"),[Delimiter=",", Columns={len(self.dataset.columns)}, Encoding=1252, QuoteStyle=QuoteStyle.None]),\n')
+            file.write(f'\t\t\t\t\tSource = Csv.Document(File.Contents({m_string(self.data_path_reversed)}),[Delimiter=",", Columns={len(self.dataset.columns)}, Encoding=1252, QuoteStyle=QuoteStyle.None]),\n')
             file.write('\t\t\t\t\t#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),\n')
-            file.write(f'\t\t\t\t\t#"Replaced Value" = Table.ReplaceValue(#"Promoted Headers","NA",null,Replacer.ReplaceValue,{{"{ replacement_values  }"}}),\n')
-            file.write(f'\t\t\t\t\t#"Changed Type" = Table.TransformColumnTypes(#"Replaced Value",{{  {  formatted_column_details  }   }})\n')
+            file.write(f'\t\t\t\t\t#"Replaced Value" = Table.ReplaceValue(#"Promoted Headers","NA",null,Replacer.ReplaceValue,{{{replacement_values}}}),\n')
+            file.write(f'\t\t\t\t\t#"Changed Type" = Table.TransformColumnTypes(#"Replaced Value",{{{formatted_column_details}}})\n')
             file.write('\t\t\t\tin\n\t\t\t\t\t#"Changed Type"\n\n')
             file.write('\tannotation PBI_ResultType = Table\n\n\tannotation PBI_NavigationStepName = Navigation\n\n')
 
@@ -126,7 +124,7 @@ class _BlobCsv(_DataSet):
         # pylint: disable=too-few-public-methods
         # pylint: disable=too-many-locals
 
-        super().__init__(dashboard,data_path)
+        super().__init__(dashboard, data_path, local=False)
 
         # get the account name from the url
         m = re.search("(?<=https://).*(?=\\.blob)", account_url)
@@ -136,7 +134,7 @@ class _BlobCsv(_DataSet):
 
         if warnings:
             if storage_account_key is not None:
-                warnings.warn("DO NOT HARD CODE CREDENTIALS!! Only provide a storage_account_key argument if you're securely retreiving it from something like azure key vault. If this code is running locally set use_saved_storage_key to true instead. Set warnings = False to disable this warning. ")
+                _warnings.warn("DO NOT HARD CODE CREDENTIALS!! Only provide a storage_account_key argument if you're securely retreiving it from something like azure key vault. If this code is running locally set use_saved_storage_key to true instead. Set warnings = False to disable this warning. ")
 
         if sas_url is not None and use_saved_storage_key is True:
             raise ValueError("You can't save an azure storage key to your system's credential manager when providing an sas_url. Try changing use_saved_storage_key to False and try again")
@@ -225,7 +223,7 @@ class _BlobCsv(_DataSet):
         formatted_column_details = ', '.join(map(str, self.col_attributes["col_deets"]))
 
         with open(self.dataset_file_path, 'a', encoding="utf-8") as file:
-            file.write(f'\tpartition {self.dataset_name} = m\n')
+            file.write(f'\tpartition {tmdl_name(self.dataset_name)} = m\n')
             file.write('\t\tmode: import\n\t\tsource =\n\t\t\t\tlet\n')
             file.write(f'\t\t\t\t\tSource = AzureStorage.Blobs("{account_url}"),\n')
             file.write(f'\t\t\t\t\t#"{blob_name}1" = Source{{[Name="{blob_name}"]}}[Data],\n')

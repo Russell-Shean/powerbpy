@@ -14,7 +14,6 @@ from pathlib import Path
 
 from powerbpy import Dashboard
 
-import known_bugs
 from test_script_prod import build_test_dashboard
 
 EXAMPLES_DIR = Path(__file__).resolve().parents[1] / "examples" / "data"
@@ -39,15 +38,12 @@ class Scenario:
     build_bug: str = None  # known bug that makes the build itself fail
 
     def known_failures(self):
-        """Return ``{check_name: reason}`` for checks expected to fail."""
-        failures = {"logical_ids": known_bugs.SM_PLATFORM}
-        if self.uses_datetable:
-            failures["model_refs"] = known_bugs.DATETABLE_NAME
-            failures["diagram_layout"] = known_bugs.DATETABLE_NAME
-        if self.uses_text_columns and known_bugs.PANDAS_3:
-            failures["field_references"] = known_bugs.PANDAS3_TEXT_COLUMNS
-        failures.update(self.xfail_checks)
-        return failures
+        """Return ``{check_name: reason}`` for checks expected to fail.
+
+        Add entries to a scenario's ``xfail_checks`` (with a reason from
+        known_bugs.py) when a new bug is found but not fixed yet.
+        """
+        return dict(self.xfail_checks)
 
 
 def copy_examples(root):
@@ -146,6 +142,7 @@ def build_card_from_custom_tmdl(project, data):
         "\t\tsummarizeBy: none\n"
         "\t\tsourceColumn: Dummy\n\n"
         "\tmeasure 'Total Sightings' = SUM(wa_bigfoot_by_county[count])\n"
+        "\t\tformatString: #,0\n"
         f"\t\tlineageTag: {uuid.uuid4()}\n\n"
         "\tpartition metrics = m\n"
         "\t\tmode: import\n"
@@ -265,11 +262,9 @@ SCENARIOS = [
     ],
     Scenario("table", build_table, uses_text_columns=True),
     Scenario("slicer", build_slicer, uses_text_columns=True),
-    Scenario("card_custom_tmdl", build_card_from_custom_tmdl,
-             build_bug=known_bugs.CUSTOM_TMDL_MOVED),
+    Scenario("card_custom_tmdl", build_card_from_custom_tmdl),
     Scenario("card_on_map_measure", build_card_on_map_measure, uses_text_columns=True),
-    Scenario("datetable_alone", build_datetable, uses_datetable=True,
-             build_bug=known_bugs.DATETABLE_NEEDS_TABLES_FOLDER),
+    Scenario("datetable_alone", build_datetable, uses_datetable=True),
     Scenario("datetable_after_csv", build_datetable_after_csv, uses_datetable=True),
     Scenario("sankey_default_colors", make_sankey_builder(None), uses_text_columns=True),
     Scenario("sankey_custom_colors",
@@ -278,18 +273,15 @@ SCENARIOS = [
     Scenario("map_static_no_legend", make_map_builder(percentile=False, add_legend=False),
              uses_text_columns=True),
     Scenario("map_static_legend", make_map_builder(percentile=False, add_legend=True),
-             uses_text_columns=True, build_bug=known_bugs.STATIC_MAP_LEGEND),
+             uses_text_columns=True),
     Scenario("map_percentile_legend", make_map_builder(percentile=True, add_legend=True),
              uses_text_columns=True),
     Scenario("background_image", build_background_image),
     Scenario("many_pages", build_many_pages),
     Scenario("load_and_edit", build_load_and_edit),
     Scenario("unicode_text", build_unicode_text),
-    Scenario("apostrophe_text", build_apostrophe_text,
-             xfail_checks={"literals": known_bugs.LITERAL_QUOTES}),
-    Scenario("csv_space_in_name", build_csv_with_space_in_name,
-             xfail_checks={"tmdl_syntax": known_bugs.UNQUOTED_TABLE_NAME,
-                           "model_refs": known_bugs.UNQUOTED_TABLE_NAME}),
+    Scenario("apostrophe_text", build_apostrophe_text),
+    Scenario("csv_space_in_name", build_csv_with_space_in_name),
     Scenario("full_test_dashboard", build_full, uses_datetable=True, uses_text_columns=True),
 ]
 

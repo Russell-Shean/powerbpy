@@ -1,8 +1,8 @@
 """ A subset of the Visual class. This represents buttons"""
 
-import json
 import os
 
+from powerbpy._helpers import pbi_literal
 from powerbpy.visual import _Visual
 
 
@@ -145,7 +145,7 @@ class _Button(_Visual):
                         "text": {
                             "expr": {
                                 "Literal": {
-                                    "Value": f"'{label}'"
+                                    "Value": pbi_literal(label)
                                 }
                             }
                         },
@@ -216,7 +216,7 @@ class _Button(_Visual):
                             "webUrl": {
                                 "expr": {
                                     "Literal": {
-                                        "Value": f"'{url_link}'"
+                                        "Value": pbi_literal(url_link)
                                     }
                                 }
                             }
@@ -245,12 +245,11 @@ class _Button(_Visual):
                 "navigationSection": {
                     "expr": {
                         "Literal": {
-                            "Value": f"'{page_navigation_link}'"
+                            "Value": pbi_literal(page_navigation_link)
                         }
                     }
                 }
             }}]
 
         # Write out the new json
-        with open(self.visual_json_path, "w", encoding="utf-8") as file:
-            json.dump(self.visual_json, file, indent = 2)
+        self._save()

@@ -8,8 +8,6 @@ import pytest
 
 from powerbpy.visual import _Visual
 
-import known_bugs
-
 BASE = {"visual_id": "v", "height": 100, "width": 200, "x_position": 10, "y_position": 20}
 
 
@@ -17,16 +15,25 @@ def make(page, **overrides):
     return _Visual(page, **{**BASE, **overrides})
 
 
-def test_visual_folder_is_created(page):
+def test_nothing_is_written_until_save(page):
     visual = make(page)
-    assert os.path.isdir(visual.new_visual_folder)
+    assert not os.path.exists(visual.new_visual_folder)
+    visual._save()  # pylint: disable=protected-access
+    assert os.path.isfile(visual.visual_json_path)
     assert visual.visual_json_path.endswith(os.path.join("v", "visual.json"))
 
 
 def test_duplicate_visual_id_raises(page):
-    make(page)
+    make(page)._save()  # pylint: disable=protected-access
     with pytest.raises(ValueError, match="already exists"):
         make(page)
+
+
+def test_duplicate_detected_at_save(page):
+    first, second = make(page), make(page)
+    first._save()  # pylint: disable=protected-access
+    with pytest.raises(ValueError, match="already exists"):
+        second._save()  # pylint: disable=protected-access
 
 
 @pytest.mark.parametrize("arg", ["height", "width", "x_position", "y_position",
@@ -37,13 +44,11 @@ def test_integer_arguments_are_checked(page, arg, bad):
         make(page, **{arg: bad})
 
 
-@known_bugs.xfail(known_bugs.BOOL_ACCEPTED_AS_INT)
 def test_bool_is_not_a_size(page):
     with pytest.raises(ValueError):
         make(page, height=True)
 
 
-@known_bugs.xfail(known_bugs.INT_ERROR_NAMES_VALUE)
 def test_integer_error_names_the_argument(page):
     with pytest.raises(ValueError, match="height"):
         make(page, height=1.5)

@@ -52,7 +52,7 @@
             "x": 0,
             "y": 0
           },
-          "nodeIndex": "DataTable",
+          "nodeIndex": "DateTable",
           "nodeLineageTag": "<UUID>",
           "size": {
             "height": 300,

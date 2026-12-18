@@ -8,6 +8,96 @@ from importlib import resources
 
 import pandas as pd  # pylint: disable=import-error
 
+from powerbpy._helpers import unquote_tmdl_name
+
+
+def _copy_resource_tree(source, destination):
+    """Copy a package resource folder to ``destination``.
+
+    ``importlib.resources.as_file()`` only accepts folders from Python 3.12,
+    so walk the Traversable instead. This also works when the package is
+    installed as a zip file.
+    """
+    os.makedirs(destination)
+    for item in source.iterdir():
+        target = os.path.join(destination, item.name)
+        if item.is_dir():
+            _copy_resource_tree(item, target)
+        else:
+            with open(target, "wb") as file:
+                file.write(item.read_bytes())
+
+
+def _parse_tmdl_measures(path):
+    """Return the measures defined in one TMDL table file.
+
+    A measure starts at a ``measure <name> = ...`` line. Its expression is the
+    rest of that line plus any lines indented deeper than its properties (or
+    inside a ``` fence). ``///`` comment lines just before it are its
+    description.
+    """
+    # pylint: disable=too-many-branches, too-many-locals
+    with open(path, "r", encoding="utf-8") as file:
+        lines = file.read().splitlines()
+
+    table_name = os.path.splitext(os.path.basename(path))[0]
+    measures = []
+    description = []
+    current = None
+    in_fence = False
+    in_expression = False
+    measure_depth = 0
+
+    for line in lines:
+        stripped = line.strip()
+        depth = len(line) - len(line.lstrip("\t"))
+
+        if current is not None:
+            if in_fence:
+                if stripped.endswith("```"):
+                    in_fence = False
+                    stripped = stripped[:-3].strip()
+                if stripped:
+                    current["expression"].append(stripped)
+                continue
+            if not stripped:
+                continue
+            if depth >= measure_depth + 2 and in_expression:
+                current["expression"].append(stripped)
+                continue
+            if depth == measure_depth + 1:
+                in_expression = False
+                continue
+            measures.append(current)
+            current = None
+
+        if depth == 0 and stripped.startswith("table "):
+            table_name = unquote_tmdl_name(stripped[len("table "):])
+        elif stripped.startswith("///"):
+            description.append(stripped.lstrip("/").strip())
+        elif stripped.startswith("measure ") and "=" in stripped:
+            name, expression = stripped[len("measure "):].split("=", 1)
+            expression = expression.strip()
+            in_fence = expression.startswith("```")
+            if in_fence:
+                expression = expression[3:].strip()
+            current = {"name": unquote_tmdl_name(name),
+                       "expression": [expression] if expression else [],
+                       "table": table_name,
+                       "description": " ".join(description)}
+            description = []
+            in_expression = True
+            measure_depth = depth
+        elif stripped:
+            description = []
+
+    if current is not None:
+        measures.append(current)
+
+    for measure in measures:
+        measure["expression"] = " ".join(measure["expression"])
+    return measures
+
 
 class Dashboard:
     '''A python class used to model a Power BI dashboard project
@@ -110,10 +200,7 @@ class Dashboard:
             raise ValueError("Sorry a report with that name already exists! Please use a different report name or parent directory and try again")
 
         # Transfer all the blank dashboard files from the package resources ---------------------------------------------------
-        traversable = resources.files("powerbpy.dashboard_resources")
-
-        with resources.as_file(traversable) as path:
-            shutil.copytree(path, self.project_folder_path)
+        _copy_resource_tree(resources.files("powerbpy.dashboard_resources"), self.project_folder_path)
 
         # Change file names -----------------------------------------------------------------------------------------------------
         os.rename(os.path.join(self.project_folder_path, "blank_template.Report"), self.report_folder_path)
@@ -179,7 +266,7 @@ class Dashboard:
 
         ## Semantic model folder ----------------------------------------------------------------
         # .platform file
-        with open(self.platform_file_path,'r', encoding="utf-8") as file:
+        with open(self.sm_platform_file_path,'r', encoding="utf-8") as file:
             platform_file = json.load(file)
 
         # modify the display name
@@ -189,7 +276,7 @@ class Dashboard:
         platform_file["config"]["logicalId"] = self.sm_logical_id
 
         # write to file
-        with open(self.platform_file_path,'w', encoding="utf-8") as file:
+        with open(self.sm_platform_file_path,'w', encoding="utf-8") as file:
             json.dump(platform_file, file, indent = 2)
 
         return self
@@ -291,6 +378,7 @@ class Dashboard:
         # Create a new instance of a page
         page = _Page(self,
                  page_id=page_id)
+        os.makedirs(page.page_folder, exist_ok=True)
 
         # create a new json file for the new page
         page_json = {"$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/1.2.0/schema.json",
@@ -348,11 +436,44 @@ class Dashboard:
         # Local import avoids circular import at module load
         from powerbpy.page import _Page
 
+        if page_id not in self.list_pages() or not os.path.isdir(os.path.join(self.pages_folder, page_id)):
+            raise ValueError(f"There is no page with the page_id {page_id!r}. Use Dashboard.list_pages() to see the page ids.")
+
         page = _Page(self,
                     page_id=page_id)
 
         self.pages.append(page)
         return page
+
+    def _register_resource(self, source_path, resource_type):
+        '''Copy a file into StaticResources/RegisteredResources and list it in report.json.
+
+        The file is registered only once, however many times it is used.
+        Returns the file's name inside the report.
+        '''
+        name = os.path.basename(source_path)
+        os.makedirs(self.registered_resources_folder, exist_ok=True)
+        shutil.copy(source_path, os.path.join(self.registered_resources_folder, name))
+
+        with open(self.report_json_path, 'r', encoding="utf-8") as file:
+            report_json = json.load(file)
+
+        for package in report_json["resourcePackages"]:
+            if package["name"] == "RegisteredResources":
+                if name not in {item.get("name") for item in package.get("items", [])}:
+                    package.setdefault("items", []).append({"name": name, "path": name, "type": resource_type})
+                break
+        else:
+            report_json["resourcePackages"].append({
+                "name": "RegisteredResources",
+                "type": "RegisteredResources",
+                "items": [{"name": name, "path": name, "type": resource_type}],
+            })
+
+        with open(self.report_json_path, 'w', encoding="utf-8") as file:
+            json.dump(report_json, file, indent=2)
+
+        return name
 
     def list_pages(self):
 
@@ -527,97 +648,45 @@ class Dashboard:
         output_file_path : str
             The path for export (if the export_type value is specified as '.xlsx' or '.csv'). Example: "D:/PBI project/blank_template/", export result will be stored as "D:/PBI project/blank_template/blank_template - measures.xlsx""
         starts_with : str
-            Technical parameter for measure selection. Default options is 'formatString:', for older reports without formatString in the measure definition try using 'lineageTag:' instead
+            No longer used. Kept so existing code that passes it keeps working.
 
         Returns
         -------
-        Returns a list of DAX measures used in the report in the specified format (see param export_type): the measure name, its definition, the table it belongs to, and the description (if available); prints "Measures not found" otherwise
+        pandas.DataFrame
+            One row per measure: the measure name, its definition, the table it belongs to, and the description (if available). The table is also exported or printed as set by export_type; "Measures not found" is printed when there are none.
         '''
-        # pylint: disable=too-many-locals
-        # pylint: disable=broad-exception-caught
-        # pylint: disable=too-many-nested-blocks
-        # pylint: disable=too-many-branches, too-many-statements
-
-        items = os.listdir(self.tables_folder)
+        # starts_with is kept for backwards compatibility; the parser no longer needs it.
+        del starts_with
 
         measures = []
+        if os.path.isdir(self.tables_folder):
+            for item in sorted(os.listdir(self.tables_folder)):
+                if item.endswith('.tmdl'):
+                    measures.extend(_parse_tmdl_measures(os.path.join(self.tables_folder, item)))
 
-        description_text = ""
-        capture_description = False
+        df = pd.DataFrame(measures, columns=["name", "expression", "table", "description"])
 
-        for item in items:
-            item_path = os.path.join(self.tables_folder, item)
-
-            if item.endswith('.tmdl'):
-
-                table_name = item.replace(".tmdl", "")
-
-                try:
-                    with open(item_path, 'r', encoding='utf-8') as file:
-                        lines = file.readlines()
-
-                    in_measure = False
-                    buffer = []
-
-                    for line in lines:
-                        stripped = line.strip()
-
-                        # Capture description
-                        if stripped.startswith("///"):
-                            description_text = stripped.lstrip("/ ").strip()
-                            capture_description = True
-
-                        if stripped.startswith("measure ") and "=" in stripped:
-                            # Start of new measure
-                            in_measure = True
-                            buffer = [stripped]
-                            continue
-
-                        if in_measure:
-                            if stripped.startswith(starts_with):
-                                # End of measure expression, get flattened version
-                                join_buffer = ' '.join(buffer)
-
-                                current_measure = {}
-
-                                parts = join_buffer.split("=", 1)
-                                current_measure["name"] = parts[0].strip()
-                                current_measure["expression"] = parts[1].strip()
-                                current_measure["table"] = table_name
-
-                                # If description was just seen before measure
-                                if capture_description:
-                                    current_measure["description"] = description_text
-                                else:
-                                    current_measure["description"] = ""
-                                capture_description = False
-
-                                measures.append(current_measure)
-
-                                in_measure = False
-
-                            else:
-                                if stripped:
-                                    buffer.append(stripped)
-
-
-                except Exception as e:  # noqa: BLE001 - report the file and keep going
-                    print(f"Error opening or reading file {item}: {e}")
-
-        # Create DataFrame
-        if len(measures)>0:
-            df = pd.DataFrame(measures, columns=["name", "expression", "table", "description"])
-
-            if export_type == 'xlsx':
-                df.to_excel(f"{output_file_path}{self.report_name} - measures.xlsx")
-                print("Export to .xlsx finished")
-
-            elif export_type == 'csv':
-                df.to_csv(f"{output_file_path}{self.report_name} - measures.csv")
-                print("Export to .csv finished")
-
-            elif export_type == 'markdown':
-                print(df.to_markdown())
-
-        else:
+        if df.empty:
             print("Measures not found")
+            return df
+
+        if export_type == 'xlsx':
+            try:
+                df.to_excel(f"{output_file_path}{self.report_name} - measures.xlsx")
+            except ImportError as error:
+                raise ImportError("Exporting to .xlsx needs openpyxl: pip install powerbpy[excel]") from error
+            print("Export to .xlsx finished")
+
+        elif export_type == 'csv':
+            df.to_csv(f"{output_file_path}{self.report_name} - measures.csv")
+            print("Export to .csv finished")
+
+        elif export_type == 'markdown':
+            try:
+                print(df.to_markdown())
+            except ImportError:
+                # tabulate is optional: pip install powerbpy[markdown]
+                print(df.to_string())
+                print("(Install tabulate, or powerbpy[markdown], for a markdown table.)")
+
+        return df

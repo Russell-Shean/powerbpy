@@ -1,7 +1,7 @@
 """A class representing sanky chart visuals"""
 
-import json
 
+from powerbpy._helpers import check_colors, pbi_literal
 from powerbpy.visual import _Visual
 
 
@@ -91,6 +91,9 @@ class _SankyChart(_Visual):
 
         self.page = page
         self.x_position = x_position
+
+        if link_colors:
+            check_colors("link_colors", link_colors)
 
         super().__init__(page=page,
                   visual_id=visual_id,
@@ -298,7 +301,7 @@ class _SankyChart(_Visual):
                                         },
                                         "Right": {
                                             "Literal": {
-                                                "Value": f"'{left_var_value}'"
+                                                "Value": pbi_literal(left_var_value)
                                             }
                                         }
                                     }
@@ -320,7 +323,7 @@ class _SankyChart(_Visual):
                                         },
                                         "Right": {
                                             "Literal": {
-                                                "Value": f"'{right_var_value}'"
+                                                "Value": pbi_literal(right_var_value)
                                             }
                                         }
                                     }
@@ -340,7 +343,7 @@ class _SankyChart(_Visual):
                 self.visual_json["visual"]["objects"]["links"][i]["properties"]["fill"]["solid"]["color"] = {
                     "expr": {
                         "Literal": {
-                            "Value": f"'{color}'"
+                            "Value": pbi_literal(color)
                             }
                         }
                     }
@@ -367,5 +370,4 @@ class _SankyChart(_Visual):
             }
 
         # Write out the new json
-        with open(self.visual_json_path, "w", encoding="utf-8") as file:
-            json.dump(self.visual_json, file, indent = 2)
+        self._save()

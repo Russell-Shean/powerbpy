@@ -48,11 +48,11 @@ def _root(project):
 
 @pytest.mark.parametrize(
     "check",
-    ["json_schemas", "literals", "project_paths", "pages", "visual_names", "field_references",
+    ["json_schemas", "model_best_practices", "logical_ids", "literals", "project_paths", "pages", "visual_names", "field_references",
      "resources", "navigation", "visual_bounds", "group_children", "tmdl_syntax", "diagram_layout"],
 )
 def test_valid_project_passes(project, check):
-    """Sanity check: the untouched fixture passes (logical_ids has a known bug)."""
+    """Sanity check: the untouched fixture passes every check."""
     assert pbi_checks.ALL_CHECKS[check](_root(project)) == []
 
 
@@ -164,3 +164,23 @@ def test_project_path_check(project):
     _edit_json(Path(project.pbir_file_path),
                lambda d: d["datasetReference"]["byPath"].update(path="../elsewhere.SemanticModel"))
     assert pbi_checks.check_project_paths(_root(project))
+
+
+def test_model_best_practice_check(project):
+    table = Path(project.tables_folder) / "colony.tmdl"
+    text = table.read_text(encoding="utf-8")
+    table.write_text(text.replace("summarizeBy: none", "summarizeBy: sum", 1)
+                     + "\tmeasure Total = 1\n\t\tlineageTag: " + str(uuid.uuid4()) + "\n",
+                     encoding="utf-8")
+    problems = "\n".join(pbi_checks.check_model_best_practices(project.project_folder_path))
+    assert "summarizes by sum" in problems
+    assert "measure 'Total' has no formatString" in problems
+
+
+def test_resource_check_catches_duplicates(project):
+    report = Path(project.report_json_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    package = next(p for p in data["resourcePackages"] if p["name"] == "RegisteredResources")
+    package["items"].append(dict(package["items"][0]))
+    report.write_text(json.dumps(data), encoding="utf-8")
+    assert any("more than once" in p for p in pbi_checks.check_resources(project.project_folder_path))

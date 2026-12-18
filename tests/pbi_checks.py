@@ -447,7 +447,43 @@ def check_literals(project):
     return problems
 
 
+def check_model_best_practices(project):  # pylint: disable=too-many-locals
+    """The two Best Practice Analyzer rules that fail CI, checked locally.
+
+    - numeric columns must use ``summarizeBy: none``
+    - every measure must have a ``formatString``
+    """
+    _, model, _ = project_parts(project)
+    problems = []
+    for path in sorted((model / "definition" / "tables").glob("*.tmdl")):
+        properties = {}  # properties of the current column or measure
+        in_object = False
+        objects = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            depth = len(line) - len(line.lstrip("\t"))
+            text = line.strip()
+            match = re.match(rf"^(column|measure)\s+({_NAME})", text) if depth == 1 else None
+            if match:
+                properties = {}
+                in_object = True
+                objects.append((match.group(1), unquote_tmdl_name(match.group(2)), properties))
+            elif depth == 1 and text:
+                in_object = False
+            elif in_object and depth == 2 and ":" in text and not text.startswith("annotation"):
+                key, value = text.split(":", 1)
+                properties[key.strip()] = value.strip()
+        for kind, name, props in objects:
+            where = f"{path.name}: {kind} {name!r}"
+            if kind == "column" and props.get("dataType") in ("int64", "double", "decimal") \
+                    and props.get("summarizeBy", "none") != "none":
+                problems.append(f"{where} summarizes by {props['summarizeBy']}; use none")
+            if kind == "measure" and not props.get("formatString"):
+                problems.append(f"{where} has no formatString")
+    return problems
+
+
 ALL_CHECKS = {
+    "model_best_practices": check_model_best_practices,
     "literals": check_literals,
     "json_schemas": check_json_schemas,
     "tmdl_syntax": check_tmdl_syntax,

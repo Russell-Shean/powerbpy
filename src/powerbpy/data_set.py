@@ -1,5 +1,4 @@
 ''' A generic class representing datasets. Currently it is called by local and blob csv files, but not TMDL datasets'''
-
 import ast
 import json
 import os
@@ -8,6 +7,45 @@ import shutil
 import uuid
 
 import pandas as pd  # pylint: disable=import-error
+from pandas.api import types as ptypes  # pylint: disable=import-error
+
+from powerbpy._helpers import m_string, tmdl_name
+
+_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _register_table(dashboard, table_name, lineage_tag):
+    """Add a table to diagramLayout.json and to model.tmdl (ref table + PBI_QueryOrder)."""
+    with open(dashboard.diagram_layout_path, 'r', encoding="utf-8") as file:
+        diagram_layout = json.load(file)
+
+    diagram_layout["diagrams"][0]["nodes"].append({
+        "location": {"x": 0, "y": 0},
+        "nodeIndex": table_name,
+        "nodeLineageTag": lineage_tag,
+        "size": {"height": 300, "width": 234},
+        "zIndex": 0,
+    })
+
+    with open(dashboard.diagram_layout_path, 'w', encoding="utf-8") as file:
+        json.dump(diagram_layout, file, indent=2)
+
+    with open(dashboard.model_path, "r", encoding="utf-8") as file:
+        lines = file.readlines()
+
+    with open(dashboard.temp_model_path, 'w', encoding="utf-8") as tmp:
+        for line in lines:
+            match = re.search("(?<=annotation PBI_QueryOrder = ).*", line)
+            if match is not None:
+                # The list may have been written by Python (single quotes) or
+                # by Power BI (JSON); literal_eval reads both. Write it back as JSON.
+                query_order = ast.literal_eval(match.group(0))
+                query_order.append(table_name)
+                line = f'annotation PBI_QueryOrder = {json.dumps(query_order)}\n'
+            tmp.write(line)
+        tmp.write(f"\n\nref table {tmdl_name(table_name)}")
+
+    shutil.move(dashboard.temp_model_path, dashboard.model_path)
 
 
 class _DataSet:
@@ -23,33 +61,27 @@ class _DataSet:
     def __init__(self,
                  dashboard,
                  data_path,
-                 dataset_id=None):
-
-
+                 dataset_id=None,
+                 *,
+                 local=True):
         ''' A generic class representing datasets. Currently it is called by local and blob csv files, but not TMDL datasets
+
+        local: bool
+            True for files on this computer (the path is made absolute). False
+            for remote paths such as a blob path, which are kept as given.
         '''
-        #from powerbpy.dashboard import Dashboard
-
-        #if not isinstance(dashboard, Dashboard):
-        #    raise TypeError("Datasets must be attached to a Dashboard instance")
-
-
         self.dashboard = dashboard
-        self.data_path = os.path.abspath(os.path.expanduser(data_path))
+        self.data_path = os.path.abspath(os.path.expanduser(data_path)) if local else data_path
         self.col_names = None
         self.col_deets = None
         self.col_attributes = None
 
         # generate a random id for the data set
-        if dataset_id is None:
-            self.dataset_id = str(uuid.uuid4())
-        else:
-            self.dataset_id = dataset_id
+        self.dataset_id = str(uuid.uuid4()) if dataset_id is None else dataset_id
 
         # extract bits of names for later
         self.path_end = os.path.basename(self.data_path)
         self.split_end = os.path.splitext(self.path_end)
-
         self.dataset_name = self.split_end[0]
         self.dataset_extension = self.split_end[1]
 
@@ -59,70 +91,9 @@ class _DataSet:
         # file paths
         self.dataset_file_path = os.path.join(self.dashboard.tables_folder, f'{self.dataset_name}.tmdl')
 
-        # create a tables folder if it doesn't already exist
-        if not os.path.exists(self.dashboard.tables_folder):
-            os.makedirs(self.dashboard.tables_folder)
+        os.makedirs(self.dashboard.tables_folder, exist_ok=True)
 
-
-        # add dataset to diagramLayout file ---------------------------------------------------------------------
-        with open(self.dashboard.diagram_layout_path,'r', encoding="utf-8") as file:
-            self.diagram_layout = json.load(file)
-
-        # add all this junk to describe the table's "nodes"
-        self.diagram_layout["diagrams"][0]["nodes"].append(
-                {
-                    "location": {
-                        "x": 0,
-                        "y": 0
-                        },
-                    "nodeIndex": self.dataset_name,
-                    "nodeLineageTag": self.dataset_id,
-                    "size": {
-                        "height": 300,
-                        "width": 234
-                        },
-                    "zIndex": 0
-                    }
-                    )
-
-        # write to file
-        with open(self.dashboard.diagram_layout_path,'w', encoding="utf-8") as file:
-            json.dump(self.diagram_layout, file, indent = 2)
-
-        # update the model file with the dataset--------------------------------------------------------------------
-        # loop through all the lines in the model file
-        # to find that part that lists the order of the datasets
-        with open(self.dashboard.temp_model_path, 'w', encoding="utf-8") as tmp:
-            with open(self.dashboard.model_path, "r", encoding="utf-8") as file:
-                for line in file:
-
-                    # check to see if the line is the one we want
-                    m = re.search("(?<=annotation PBI_QueryOrder = ).*", line)
-
-                    # if it is, read the list of datasets and append a new one in
-
-                    # execute the tmdl code to make a python list
-
-
-                    if m is not None:
-
-                        # execute the code (including local and global scopes)
-                        # source: https://stackoverflow.com/questions/41100196/exec-not-working-inside-function-python3-x
-                        query_order_list = ast.literal_eval(m.group(0))
-
-                        # add the dataset using python method then write back  to line
-                        query_order_list.append(self.dataset_name)
-                        line = f'annotation PBI_QueryOrder = {query_order_list}\n'
-
-                    # write back the line to a temporary file
-                    tmp.write(line)
-
-                # append the dataset name at the end of the file
-                tmp.write(f"\n\nref table {self.dataset_name}")
-
-        # Replace the model file with the temp file we created
-        shutil.move(self.dashboard.temp_model_path, self.dashboard.model_path)
-
+        _register_table(self.dashboard, self.dataset_name, self.dataset_id)
 
     # Data model file --------------------------------------------------------------------------
     def _create_tmdl(self):
@@ -154,107 +125,63 @@ class _DataSet:
         self.col_deets = []
         self.col_attributes = {}
 
-        self.dataset.rename( columns={'Unnamed: 0':'probably_an_index_column'}, inplace=True )
+        self.dataset = self.dataset.rename(columns={'Unnamed: 0': 'probably_an_index_column'})  # pylint: disable=attribute-defined-outside-init
 
-        # sink inital header stuff about dataset
-        with open(self.dataset_file_path, 'w', encoding="utf-8") as file:
-            file.write(f'table {self.dataset_name}\n\tlineageTag: {self.dataset_id}\n\n')
-
-        # read in the dataset
-        # compare how pandas manages to do this in a single line
-        # and Power BI requires 40 lines of code and modifying multiple files to do the same thing
-        # sooo, that's a thing........
+        # Columns whose first 100 values include a YYYY-MM-DD date become dates
         for col in self.dataset:
+            if any(_DATE_PATTERN.match(str(value)) for value in self.dataset[col][0:100]):
+                self.dataset[col] = pd.to_datetime(self.dataset[col], format="%Y-%m-%d")
 
-            # Loop through the dataset and find dates
-            for value in self.dataset[col][0:100]:
-                m = re.search("^\\d{4}-\\d{2}-\\d{2}$", str(value))
+        lines = [f"table {tmdl_name(self.dataset_name)}", f"\tlineageTag: {self.dataset_id}", ""]
 
-                if m is not None:
-                    #print(f"{col}: This column is probably a date!")
-
-                    # change the data type in the panda dataframe
-                    self.dataset[col] = pd.to_datetime(self.dataset[col], format = "%Y-%m-%d")
-                    break
-
-        # loop through columns and write specs out to model file
         for col in self.dataset:
+            series = self.dataset[col]
 
-            # convert unnambed columns back to "", but only for m code not tmdl code
-            # why? bc msft....
-            if col == "probably_an_index_column":
-                col_for_m = ""
+            # convert unnamed columns back to "", but only for m code not tmdl code
+            col_for_m = "" if col == "probably_an_index_column" else col
+
+            # Use pandas' type checks rather than dtype names: pandas 3 reads
+            # text as "str" and dates as datetime64[us], not "object"/[ns].
+            extra = []
+            if ptypes.is_bool_dtype(series):
+                data_type, m_type = "boolean", "type logical"
+            elif ptypes.is_integer_dtype(series):
+                data_type, m_type = "int64", "Int64.Type"
+                extra = ["formatString: 0"]
+            elif ptypes.is_float_dtype(series):
+                data_type, m_type = "double", "type number"
+            elif ptypes.is_datetime64_any_dtype(series):
+                data_type, m_type = "dateTime", "type date"
+                extra = ["formatString: Long Date"]
+            elif ptypes.is_string_dtype(series) or ptypes.is_object_dtype(series):
+                data_type, m_type = "string", "type text"
             else:
-                col_for_m = col
+                raise ValueError(f"Column {col!r} has a data type powerbpy can't add to a Power BI model yet: {series.dtype}")
 
+            self.col_names.append(col_for_m)
+            self.col_deets.append(f"{{{m_string(col_for_m)}, {m_type}}}")
 
-            # loop through the values in a column to see if it contains dates
-            # Loop through the dataset and find dates
-            for value in self.dataset[col][0:100]:
-                m = re.search("^\\d{4}-\\d{2}-\\d{2}$", str(value))
+            lines.append(f"\tcolumn {tmdl_name(col, always=True)}")
+            lines.append(f"\t\tdataType: {data_type}")
+            lines.extend(f"\t\t{item}" for item in extra)
+            lines.append(f"\t\tlineageTag: {uuid.uuid4()}")
+            # Explicit "none": visuals choose their own aggregation, and the
+            # Best Practice Analyzer flags numeric columns that summarize.
+            lines.append("\t\tsummarizeBy: none")
+            lines.append(f"\t\tsourceColumn: {col}")
+            lines.append("")
+            numeric = data_type in ("int64", "double")
+            lines.append(f"\t\tannotation SummarizationSetBy = {'User' if numeric else 'Automatic'}")
+            lines.append("")
+            if data_type == "double":
+                lines.append('\t\tannotation PBI_FormatHint = {"isGeneralNumber":true}')
+                lines.append("")
+            if data_type == "dateTime":
+                lines.append("\t\tannotation UnderlyingDateTimeDataType = Date")
+                lines.append("")
 
-                if m is not None:
-                    #print(f"{col}: This column is probably a date!")
-
-                    # change the data type in the panda dataframe
-                    self.dataset[col] = pd.to_datetime(self.dataset[col], format = "%Y-%m-%d")
-
-
-            # add the column's name to a set for later
-            self.col_names.append(col)
-
-            # record more details in a different set
-            col_id = str(uuid.uuid4())
-
-            # For numbers, we're not distinguishing between integers (int64)
-            # and numbers (double)
-            if self.dataset[col].dtype in ("int64", "float64"):
-
-                # record more details in a different set
-                self.col_deets.append(f'{{"{col_for_m}", type number}}')
-
-                with open(self.dataset_file_path, 'a', encoding="utf-8") as file:
-                    file.write(f"\tcolumn '{col}'\n")
-                    file.write('\t\tdataType: double\n')
-                    file.write(f'\t\tlineageTag: {col_id}\n')
-                    file.write('\t\tsummarizeBy: sum\n')
-                    file.write(f'\t\tsourceColumn: {col}\n\n')
-                    file.write('\t\tannotation SummarizationSetBy = Automatic\n\n')
-                    file.write('\t\tannotation PBI_FormatHint = {"isGeneralNumber":true}\n\n')
-
-
-            # strings ------------------------------------------------
-            if self.dataset[col].dtype == "object":
-
-                # record more details in a different set
-                self.col_deets.append(f'{{"{col_for_m}", type text}}')
-
-
-                with open(self.dataset_file_path, 'a', encoding="utf-8") as file:
-                    file.write(f"\tcolumn '{col}'\n")
-                    file.write('\t\tdataType: string\n')
-                    file.write(f'\t\tlineageTag: {col_id}\n')
-                    file.write('\t\tsummarizeBy: none\n')
-                    file.write(f'\t\tsourceColumn: {col}\n\n')
-                    file.write('\t\tannotation SummarizationSetBy = Automatic\n\n')
-
-            # dates ----------------------------------------------
-            if self.dataset[col].dtype == "datetime64[ns]":
-
-                # record more details in a different set
-                self.col_deets.append(f'{{"{col_for_m}", type date}}')
-
-                with open(self.dataset_file_path, 'a', encoding="utf-8") as file:
-                    file.write(f"\tcolumn '{col}'\n")
-                    file.write('\t\tdataType: dateTime\n')
-                    file.write('\t\tformatString: Long Date\n')
-                    file.write(f'\t\tlineageTag: {col_id}\n')
-                    file.write('\t\tsummarizeBy: none\n')
-                    file.write(f'\t\tsourceColumn: {col}\n\n')
-                    file.write('\t\tannotation SummarizationSetBy = Automatic\n\n')
-                    file.write('\t\tannotation UnderlyingDateTimeDataType = Date\n\n')
-
-
+        with open(self.dataset_file_path, 'w', encoding="utf-8") as file:
+            file.write("\n".join(lines) + "\n")
 
         # create a dictionary containing col_deets and col_names
         self.col_attributes = {"col_deets":self.col_deets, "col_names": self.col_names}

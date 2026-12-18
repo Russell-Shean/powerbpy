@@ -1,6 +1,5 @@
 """A class representing table visuals"""
 
-import json
 
 from powerbpy.visual import _Visual
 
@@ -144,28 +143,14 @@ class _Table(_Visual):
         # Adjust column widths if provided
         if column_widths:
             for col_name, col_width in column_widths.items():
-                for col_width_entry in self.visual_json.get("visual", {}) \
-                                                                 .get("objects", {}) \
-                                                                 .get("columnWidth", []):
-
-                    col_width_entry.append(
-
-                {
+                if col_name not in variables:
+                    raise ValueError(f"column_widths has {col_name!r}, which is not in variables")
+                self.visual_json["visual"]["objects"]["columnWidth"].append({
                     "properties": {
-                        "value": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": f"{col_width}D"
-                                }
-                            }
-                        }
+                        "value": {"expr": {"Literal": {"Value": f"{col_width}D"}}}
                     },
-                    "selector": {
-                        "metadata": f"{data_source}.{col_name}"
-                    }
-                }
-
-            )
+                    "selector": {"metadata": f"{data_source}.{col_name}"},
+                })
 
         # Add a totals row if the user asks for it
         if add_totals_row is True:
@@ -177,5 +162,4 @@ class _Table(_Visual):
 
 
         # Write out the new json
-        with open(self.visual_json_path, "w", encoding="utf-8") as file:
-            json.dump(self.visual_json, file, indent = 2)
+        self._save()

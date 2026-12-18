@@ -4,8 +4,6 @@
 
 import pytest
 
-import known_bugs
-
 BASE = {"label": "My Button", "visual_id": "btn", "height": 40, "width": 120,
         "x_position": 10, "y_position": 20}
 
@@ -76,14 +74,12 @@ def test_link_to_missing_page_raises(page):
         page.add_button(**BASE, page_navigation_link="page9")
 
 
-@known_bugs.xfail(known_bugs.ORPHAN_VISUAL_FOLDER)
 def test_rejected_button_can_be_retried(page):
     with pytest.raises(ValueError):
         page.add_button(**BASE, page_navigation_link="page9")
     page.add_button(**BASE)
 
 
-@known_bugs.xfail(known_bugs.LITERAL_QUOTES)
 def test_apostrophe_in_label_is_escaped(page, visual_json):
     data = visual_json(page.add_button(**{**BASE, "label": "Don't"}))
     assert literal(data["visual"]["objects"]["text"][1]["properties"]["text"]) == "'Don''t'"

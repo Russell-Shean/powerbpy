@@ -2,7 +2,6 @@
 
 # pylint: disable=missing-function-docstring, redefined-outer-name, unused-argument, use-implicit-booleaness-not-comparison
 
-import importlib.util
 import json
 import os
 import uuid
@@ -12,7 +11,6 @@ import pytest
 
 from powerbpy import Dashboard
 
-import known_bugs
 from conftest import read_json
 
 # ---------------------------------------------------------------------------
@@ -67,12 +65,10 @@ def test_logical_ids_are_distinct_uuids(dashboard):
     assert uuid.UUID(dashboard.report_logical_id) != uuid.UUID(dashboard.sm_logical_id)
 
 
-@known_bugs.xfail(known_bugs.SM_PLATFORM)
 def test_report_platform_gets_report_logical_id(dashboard):
     assert read_json(dashboard.platform_file_path)["config"]["logicalId"] == dashboard.report_logical_id
 
 
-@known_bugs.xfail(known_bugs.SM_PLATFORM)
 def test_model_platform_gets_model_id_and_name(dashboard):
     platform = read_json(dashboard.sm_platform_file_path)
     assert platform["config"]["logicalId"] == dashboard.sm_logical_id
@@ -162,7 +158,6 @@ def test_load_page_returns_existing_page(dashboard):
     assert Path(page.page_json_path).is_file()
 
 
-@known_bugs.xfail(known_bugs.LOAD_MISSING_PAGE)
 def test_load_page_rejects_unknown_page(dashboard):
     with pytest.raises(ValueError):
         dashboard.load_page("page99")
@@ -184,7 +179,6 @@ def test_add_tmdl_is_tracked(data_dashboard):
     assert tmdl in data_dashboard.datasets
 
 
-@known_bugs.xfail(known_bugs.MEASURES_WITHOUT_TABLES)
 def test_measures_list_without_tables(dashboard, capsys):
     dashboard.get_measures_list()
     assert "Measures not found" in capsys.readouterr().out
@@ -214,7 +208,6 @@ def test_measures_list_csv_export(data_dashboard, examples_data, tmp_path):
     assert "wa_bigfoot_by_county" in exported
 
 
-@known_bugs.xfail(known_bugs.MEASURES_NEED_FORMAT_STRING)
 def test_measures_list_includes_every_measure(data_dashboard, examples_data, tmp_path):
     _add_percentile_map(data_dashboard, examples_data)
     data_dashboard.get_measures_list(export_type="csv", output_file_path=f"{tmp_path}{os.sep}")
@@ -223,8 +216,6 @@ def test_measures_list_includes_every_measure(data_dashboard, examples_data, tmp
         assert name in exported
 
 
-@known_bugs.xfail(known_bugs.MARKDOWN_NEEDS_TABULATE,
-                  condition=importlib.util.find_spec("tabulate") is None)
 def test_measures_list_markdown(data_dashboard, examples_data, capsys):
     _add_percentile_map(data_dashboard, examples_data)
     data_dashboard.get_measures_list(export_type="markdown")

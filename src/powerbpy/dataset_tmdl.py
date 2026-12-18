@@ -2,12 +2,11 @@
     You should never call this class directly, instead use the add_tmdl() method attached to the Dashboard class.
 '''
 
-import ast
-import json
 import os
-import re
-import shutil
 from importlib import resources
+
+from powerbpy._helpers import unquote_tmdl_name
+from powerbpy.data_set import _register_table
 
 
 class _Tmdl:
@@ -44,111 +43,48 @@ class _Tmdl:
         if data_path is not None and add_default_datetable is True:
             raise ValueError("If you are providing a path to a tmdl dataset, the add_default_datetable argument can't be set to True")
 
-
-        # check to see if we're importing the default DateTable.tmdl file
-        # if the add default datetable argument is true
-        # we'll use the path to the default datetable instead of the user supplied data_path
-        # for the path to the datable we're going to add
         if add_default_datetable and data_path is None:
-
-            # define the path we'll move the table to
-            tmdl_dataset_path = os.path.join(self.dashboard.tables_folder, "DateTable.tmdl")
-            self.dataset_name = "DataTable"
-
-            data_path = str(resources.files("powerbpy.dashboard_resources.python_resources").joinpath("DateTable.tmdl"))
-
-            # copy date table from package resources to table folder
-            shutil.copy(data_path, tmdl_dataset_path)
-
-            # change the data_path to be the newly copied file
-            data_path = tmdl_dataset_path
-
+            # Our team's default date table, shipped with the package
+            source = resources.files("powerbpy.dashboard_resources.python_resources").joinpath("DateTable.tmdl")
+            file_name = "DateTable.tmdl"
+            content = source.read_text(encoding="utf-8")
+        elif data_path is not None:
+            file_name = os.path.basename(data_path)
+            with open(data_path, encoding="utf-8") as file:
+                content = file.read()
         else:
+            raise ValueError("Provide a data_path to a .tmdl file, or set add_default_datetable=True")
 
-            # define the path we'll move the table to
-            tmdl_dataset_path = os.path.join(self.dashboard.tables_folder, os.path.basename(data_path))
+        # The table name and lineage tag come from the file itself, so they
+        # always match what Power BI will read.
+        self.dataset_name, self.dataset_id = _read_table_header(content, file_name)
 
-            # dateset_name
-            # extract the dataset name from the tmdl file's path
-            # extract bits of names for later
-            path_end = os.path.basename(data_path)
-            split_end = os.path.splitext(path_end)
+        # Copy (never move) the file into the model's tables folder
+        os.makedirs(self.dashboard.tables_folder, exist_ok=True)
+        tmdl_dataset_path = os.path.join(self.dashboard.tables_folder, file_name)
+        with open(tmdl_dataset_path, "w", encoding="utf-8") as file:
+            file.write(content)
 
-            self.dataset_name = split_end[0]
-
-            # otherwise we move the tmdl file defined by the user to the tables folder
-            # add the new tmdl file to the tables folder
-            shutil.move(data_path, tmdl_dataset_path)
+        _register_table(self.dashboard, self.dataset_name, self.dataset_id)
 
 
-        # dateset_name -----------------------------------------------------------------------------------------------
-        # read the whole table.tmdl file in and make it a giant blob for regex
-        file_content = ""
-
-        with open(data_path, encoding="utf-8") as file:
-            # list comprehension
-            # all lines have all the white spaces and \n and \t striped
-            # They're then joined together using the .join function and ~ as a separator
-            file_content = "~".join(re.sub('\t?', '', line).rstrip() for line in file)
-
-
-        # pull out just the dataset_id using regex
-        m = re.search("(?<=lineageTag: ).*?(?=~~column)", file_content )
-
-        self.dataset_id = m.group(0)
-
-
-        # add dataset to diagramLayout file ---------------------------------------------------------------------
-        with open(self.dashboard.diagram_layout_path,'r', encoding="utf-8") as file:
-            self.diagram_layout = json.load(file)
-
-        # add all this junk to describe the table's "nodes"
-        self.diagram_layout["diagrams"][0]["nodes"].append(
-                {
-                    "location": {
-                        "x": 0,
-                        "y": 0
-                        },
-                    "nodeIndex": self.dataset_name,
-                    "nodeLineageTag": self.dataset_id,
-                    "size": {
-                        "height": 300,
-                        "width": 234
-                        },
-                    "zIndex": 0
-                    }
-                    )
-
-        # write to file
-        with open(self.dashboard.diagram_layout_path,'w', encoding="utf-8") as file:
-            json.dump(self.diagram_layout, file, indent = 2)
-
-        # update the model file with the dataset--------------------------------------------------------------------
-        # loop through all the lines in the model file
-        # to find that part that lists the order of the datasets
-        with open(self.dashboard.temp_model_path, 'w', encoding="utf-8") as tmp:
-            with open(self.dashboard.model_path, "r", encoding="utf-8") as file:
-                for line in file:
-
-                    # check to see if the line is the one we want
-                    m = re.search("(?<=annotation PBI_QueryOrder = ).*", line)
-
-                    # if it is, read the list of datasets and append a new one in
-                    if m is not None:
-
-                        # execute the code (including local and global scopes)
-                        # source: https://stackoverflow.com/questions/41100196/exec-not-working-inside-function-python3-x
-                        query_order_list = ast.literal_eval(m.group(0))
-
-                        # add the dataset using python method then write back  to line
-                        query_order_list.append(self.dataset_name)
-                        line = f'annotation PBI_QueryOrder = {query_order_list}\n'
-
-                    # write back the line to a temporary file
-                    tmp.write(line)
-
-                # append the dataset name at the end of the file
-                tmp.write(f"\n\nref table {self.dataset_name}")
-
-        # Replace the model file with the temp file we created
-        shutil.move(self.dashboard.temp_model_path, self.dashboard.model_path)
+def _read_table_header(content, file_name):
+    """Return (table name, table lineageTag) from the text of a TMDL table file."""
+    table_name = None
+    lineage_tag = None
+    for line in content.splitlines():
+        depth = len(line) - len(line.lstrip("\t"))
+        stripped = line.strip()
+        if depth == 0 and stripped.startswith("table "):
+            table_name = unquote_tmdl_name(stripped[len("table "):])
+        elif table_name is not None and depth == 1 and stripped.startswith("lineageTag:"):
+            lineage_tag = stripped.split(":", 1)[1].strip()
+            break
+        elif table_name is not None and depth == 1 and stripped:
+            # lineageTag must be one of the table's own properties
+            continue
+    if table_name is None:
+        raise ValueError(f"{file_name} doesn't start with a 'table <name>' line, so it isn't a TMDL table file")
+    if lineage_tag is None:
+        raise ValueError(f"{file_name} has no lineageTag for table {table_name!r}")
+    return table_name, lineage_tag

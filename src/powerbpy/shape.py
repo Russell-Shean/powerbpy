@@ -1,7 +1,7 @@
 """A class representing shapes added dashboards"""
 
-import json
 
+from powerbpy._helpers import pbi_literal
 from powerbpy.visual import _Visual
 
 
@@ -103,7 +103,7 @@ class _Shape(_Visual):
             "tileShape": {
                  "expr": {
                     "Literal": {
-                        "Value": f"'{shape_type}'"
+                        "Value": pbi_literal(shape_type)
                         }
               }
             }
@@ -131,5 +131,4 @@ class _Shape(_Visual):
 
 
         # Write out the new json
-        with open(self.visual_json_path, "w", encoding="utf-8") as file:
-            json.dump(self.visual_json, file, indent = 2)
+        self._save()

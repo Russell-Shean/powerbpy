@@ -16,7 +16,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Year
 
 		annotation SummarizationSetBy = Automatic
@@ -47,7 +47,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Month
 
 		annotation SummarizationSetBy = Automatic
@@ -78,7 +78,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Days in Month
 
 		annotation SummarizationSetBy = Automatic
@@ -87,7 +87,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Day
 
 		annotation SummarizationSetBy = Automatic
@@ -104,7 +104,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Day of Week
 
 		annotation SummarizationSetBy = Automatic
@@ -113,7 +113,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Day of Year
 
 		annotation SummarizationSetBy = Automatic
@@ -122,6 +122,7 @@ table DateTable
 		dataType: string
 		lineageTag: <UUID>
 		summarizeBy: none
+		sortByColumn: Month
 		sourceColumn: Month Name
 
 		annotation SummarizationSetBy = Automatic
@@ -130,7 +131,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Quarter
 
 		annotation SummarizationSetBy = Automatic
@@ -161,7 +162,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Week of Year
 
 		annotation SummarizationSetBy = Automatic
@@ -170,7 +171,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Week of Month
 
 		annotation SummarizationSetBy = Automatic
@@ -201,7 +202,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Fiscal Year
 
 		annotation SummarizationSetBy = Automatic
@@ -210,7 +211,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Fiscal Quarter
 
 		annotation SummarizationSetBy = Automatic
@@ -219,7 +220,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Fiscal Month
 
 		annotation SummarizationSetBy = Automatic
@@ -228,7 +229,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Day Offset
 
 		annotation SummarizationSetBy = Automatic
@@ -237,7 +238,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Month Offset
 
 		annotation SummarizationSetBy = Automatic
@@ -246,7 +247,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Year Offset
 
 		annotation SummarizationSetBy = Automatic
@@ -255,7 +256,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Quarter Offset
 
 		annotation SummarizationSetBy = Automatic
@@ -264,6 +265,7 @@ table DateTable
 		dataType: string
 		lineageTag: <UUID>
 		summarizeBy: none
+		sortByColumn: 'Year-Month Code'
 		sourceColumn: Year-Month
 
 		annotation SummarizationSetBy = Automatic
@@ -272,7 +274,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: count
+		summarizeBy: none
 		sourceColumn: Year-Month Code
 
 		annotation SummarizationSetBy = Automatic

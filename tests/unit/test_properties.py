@@ -13,7 +13,6 @@ from hypothesis import strategies as st
 
 from powerbpy import Dashboard
 
-import known_bugs
 import pbi_checks
 
 SETTINGS = settings(max_examples=25, deadline=None,
@@ -83,7 +82,6 @@ def test_any_page_names_keep_pages_consistent(names):
 
 
 @pytest.mark.parametrize("bad_color", ["red", "#12345", "#GGGGGG", "123456"])
-@known_bugs.xfail(known_bugs.COLOR_NOT_VALIDATED)
 def test_invalid_colors_are_rejected(page, bad_color):
     with pytest.raises(ValueError):
         page.add_text_box(text="x", visual_id="tb", height=10, width=10, x_position=0,

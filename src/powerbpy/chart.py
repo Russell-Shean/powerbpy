@@ -4,9 +4,23 @@
 '''
 
 
-import json
 
+from powerbpy._helpers import pbi_literal
 from powerbpy.visual import _Visual
+
+# Power BI's QueryAggregateFunction values
+AGGREGATION_FUNCTIONS = {
+    "Sum": 0,
+    "Avg": 1,
+    "Average": 1,
+    "Count": 2,
+    "Min": 3,
+    "Max": 4,
+    "CountNonNull": 5,
+    "Median": 6,
+    "StandardDeviation": 7,
+    "Variance": 8,
+}
 
 
 class _Chart(_Visual):
@@ -61,7 +75,7 @@ class _Chart(_Visual):
         y_axis_var: str
             Column name of a column from data_source that you want to use for the y axis of the chart
         y_axis_var_aggregation_type: str
-            Type of aggregation method you want to use to summarize y axis variable. Available options include" ["Sum", "Count", "Average"]
+            Type of aggregation method you want to use to summarize y axis variable. Options: "Sum", "Avg" (or "Average"), "Count", "Min", "Max", "CountNonNull", "Median", "StandardDeviation", "Variance".
         x_position: int
             The x coordinate of where you want to put the chart on the page. Origin is page's top left corner.
         y_position: int
@@ -77,6 +91,13 @@ class _Chart(_Visual):
         '''
 
 
+
+        if y_axis_var_aggregation_type not in AGGREGATION_FUNCTIONS:
+            raise ValueError(
+                f"y_axis_var_aggregation_type must be one of {sorted(AGGREGATION_FUNCTIONS)}, "
+                f"not {y_axis_var_aggregation_type!r}"
+            )
+        aggregation_function = AGGREGATION_FUNCTIONS[y_axis_var_aggregation_type]
 
         super().__init__(page=page,
                   visual_id=visual_id,
@@ -134,7 +155,7 @@ class _Chart(_Visual):
                                             "Property": y_axis_var
                                         }
                                     },
-                                    "Function": 0
+                                    "Function": aggregation_function
                                 }
                             },
                             "queryRef": f"{y_axis_var_aggregation_type}({data_source}.{y_axis_var})",
@@ -158,7 +179,7 @@ class _Chart(_Visual):
                                         "Property": y_axis_var
                                     }
                                 },
-                                "Function": 0
+                                "Function": aggregation_function
                             }
                         },
                         "direction": "Descending"
@@ -175,7 +196,7 @@ class _Chart(_Visual):
                         "titleText": {
                             "expr": {
                                 "Literal": {
-                                    "Value": f"'{x_axis_title}'"
+                                    "Value": pbi_literal(x_axis_title)
                                 }
                             }
                         }
@@ -189,7 +210,7 @@ class _Chart(_Visual):
                         "titleText": {
                             "expr": {
                                 "Literal": {
-                                    "Value": f"'{y_axis_title}'"
+                                    "Value": pbi_literal(y_axis_title)
                                 }
                             }
                         }
@@ -198,5 +219,4 @@ class _Chart(_Visual):
         ]
 
         # Write out the new json
-        with open(self.visual_json_path, "w", encoding="utf-8") as file:
-            json.dump(self.visual_json, file, indent = 2)
+        self._save()

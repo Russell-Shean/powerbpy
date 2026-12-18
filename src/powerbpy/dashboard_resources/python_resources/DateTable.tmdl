@@ -16,7 +16,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 0cfe0c90-1ba2-465a-9212-1d6b09b92fe0
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Year
 
 		annotation SummarizationSetBy = Automatic
@@ -47,7 +47,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 099a528a-bc01-4cab-bb57-3ca4b7b3dbfb
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Month
 
 		annotation SummarizationSetBy = Automatic
@@ -78,7 +78,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 17999afc-3e5f-4c04-8e18-c81d929c479e
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Days in Month
 
 		annotation SummarizationSetBy = Automatic
@@ -87,7 +87,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: fbd3bd63-5855-4594-a8d0-823b5757fec9
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Day
 
 		annotation SummarizationSetBy = Automatic
@@ -104,7 +104,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 3e9c7367-3b6b-4598-ac34-8accd5cf3b86
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Day of Week
 
 		annotation SummarizationSetBy = Automatic
@@ -113,7 +113,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 220538d4-cbf4-42af-b9e4-3b24cda33c29
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Day of Year
 
 		annotation SummarizationSetBy = Automatic
@@ -122,6 +122,7 @@ table DateTable
 		dataType: string
 		lineageTag: 41c97d05-d63a-4c65-ab78-8943129f361b
 		summarizeBy: none
+		sortByColumn: Month
 		sourceColumn: Month Name
 
 		annotation SummarizationSetBy = Automatic
@@ -130,7 +131,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 906ce52f-8d38-4b90-b601-106b10ce2432
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Quarter
 
 		annotation SummarizationSetBy = Automatic
@@ -161,7 +162,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 3f5e3ffa-f059-4b63-b5c3-b21222061e0e
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Week of Year
 
 		annotation SummarizationSetBy = Automatic
@@ -170,7 +171,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 1a9a93df-bd06-4983-8b1e-82602c4c7f99
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Week of Month
 
 		annotation SummarizationSetBy = Automatic
@@ -201,7 +202,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: c3aac87c-5704-4ea9-b9cd-ab1a5a0680d5
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Fiscal Year
 
 		annotation SummarizationSetBy = Automatic
@@ -210,7 +211,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 5d0376e8-8659-4098-ba42-0b9e3fa299ca
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Fiscal Quarter
 
 		annotation SummarizationSetBy = Automatic
@@ -219,7 +220,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: b04bfff3-04bd-468e-9a5e-50f2de2c54e0
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Fiscal Month
 
 		annotation SummarizationSetBy = Automatic
@@ -228,7 +229,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 3dbb41be-d731-4dda-a945-de08a9d4a5f1
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Day Offset
 
 		annotation SummarizationSetBy = Automatic
@@ -237,7 +238,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 0cd882a6-cd39-44d3-a16c-bdd812efe2ed
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Month Offset
 
 		annotation SummarizationSetBy = Automatic
@@ -246,7 +247,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 75622abb-60c8-4aca-ad97-e1ee78ffe0e8
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Year Offset
 
 		annotation SummarizationSetBy = Automatic
@@ -255,7 +256,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: 105fc668-8bba-49f4-bbfd-997c13df3393
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: Quarter Offset
 
 		annotation SummarizationSetBy = Automatic
@@ -264,6 +265,7 @@ table DateTable
 		dataType: string
 		lineageTag: b327c1c5-3894-4fdc-ba2d-9b0c922c7391
 		summarizeBy: none
+		sortByColumn: 'Year-Month Code'
 		sourceColumn: Year-Month
 
 		annotation SummarizationSetBy = Automatic
@@ -272,7 +274,7 @@ table DateTable
 		dataType: int64
 		formatString: 0
 		lineageTag: f7a11837-f04c-4671-b6f9-ab39f28fafe2
-		summarizeBy: count
+		summarizeBy: none
 		sourceColumn: Year-Month Code
 
 		annotation SummarizationSetBy = Automatic

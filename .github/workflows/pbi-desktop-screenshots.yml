@@ -20,7 +20,7 @@ concurrency:
 jobs:
   screenshots:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 150   # up to 2 attempts per page, several minutes each
 
     steps:
       - name: Check out repository

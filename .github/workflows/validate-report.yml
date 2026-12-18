@@ -1,6 +1,7 @@
 # Builds the test dashboard and runs two community validators on it:
 #   - Fab Inspector (successor to PBI Inspector) on the report (PBIR) files
-#   - Tabular Editor 2's Best Practice Analyzer on the semantic model (TMDL)
+#   - Tabular Editor 2's Best Practice Analyzer on the semantic model (TMDL),
+#     using Microsoft's rules pinned in .github/bpa/BPARules.json
 # Neither tool needs Power BI Desktop.
 
 name: Validate report
@@ -52,7 +53,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: validated-dashboard
-          path: test_dashboard
+          # not test_dashboard/: the committed sample is already there after checkout
+          path: built/test_dashboard
 
       - name: Download Fab Inspector ${{ env.FAB_INSPECTOR_VERSION }}
         run: |
@@ -74,14 +76,15 @@ jobs:
             name=$(basename "$rules" .json)
             echo "::group::Fab Inspector: $name"
             set +e
-            "$FAB_INSPECTOR" -fabricitem test_dashboard -rules "$rules" \
+            "$FAB_INSPECTOR" -fabricitem built/test_dashboard -rules "$rules" \
               -formats "Console,GitHub,JSON,HTML" -output "fab-inspector-report/$name" \
               -overwriteoutput true -verbose false 2>&1 | tee "fab-inspector-$name.log"
             code=${PIPESTATUS[0]}
             set -e
             echo "::endgroup::"
             # Fail on a non-zero exit code or on any error annotation.
-            if [ "$code" -ne 0 ] || grep -q '^::error' "fab-inspector-$name.log"; then
+            # Fab Inspector may print errors as ::error (GitHub) or ##[error] (Azure DevOps style)
+            if [ "$code" -ne 0 ] || grep -qE '^(::error|##\[error\])' "fab-inspector-$name.log"; then
               echo "::error::Fab Inspector reported errors for $name (exit code $code)"
               status=1
             fi
@@ -103,12 +106,15 @@ jobs:
     needs: build
     runs-on: windows-latest
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           name: validated-dashboard
-          path: test_dashboard
+          # not test_dashboard/: the committed sample is already there after checkout
+          path: built/test_dashboard
 
-      - name: Download Tabular Editor ${{ env.TABULAR_EDITOR_VERSION }} and BPA rules
+      - name: Download Tabular Editor ${{ env.TABULAR_EDITOR_VERSION }}
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP "TabularEditor"
@@ -118,14 +124,13 @@ jobs:
           $exe = Get-ChildItem -Path $dir -Recurse -Filter TabularEditor.exe | Select-Object -First 1
           if (-not $exe) { throw "TabularEditor.exe not found in the download" }
           "TABULAR_EDITOR=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/microsoft/Analysis-Services/master/BestPracticeRules/BPARules.json" `
-            -OutFile (Join-Path $env:RUNNER_TEMP "BPARules.json")
 
       - name: Run Best Practice Analyzer
         shell: pwsh
         run: |
-          $model = (Resolve-Path "test_dashboard/test_dashboard.SemanticModel/definition").Path
-          $rules = Join-Path $env:RUNNER_TEMP "BPARules.json"
+          $model = (Resolve-Path "built/test_dashboard/test_dashboard.SemanticModel/definition").Path
+          # Microsoft's rules, pinned in the repo (see .github/bpa/README.md)
+          $rules = (Resolve-Path ".github/bpa/BPARules.json").Path
           $log = Join-Path $env:RUNNER_TEMP "bpa.log"
           # -A runs BPA with the given rules; -G prints GitHub annotations.
           # Severity 3+ rule violations (and model load errors) set exit code 1.

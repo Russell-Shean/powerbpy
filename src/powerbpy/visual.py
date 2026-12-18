@@ -1,6 +1,9 @@
 '''A generic class for Power BI visuals. Used as a base class for all subtypes of visuals'''
 
+import json
 import os
+
+from powerbpy._helpers import check_color, check_int, check_percent, pbi_literal
 
 
 class _Visual:
@@ -70,9 +73,18 @@ class _Visual:
 
 
         # checks --------------------------------------------------------------------------------------------------------------
-        if fill_color_alpha is not None:
-            if not isinstance(fill_color_alpha, int) or not 0 <= fill_color_alpha <= 100:
-                raise ValueError("fill_color_alpha must be an integer between 1–100")
+        # Everything is validated before anything is written to disk, so a
+        # rejected visual leaves nothing behind and its visual_id can be reused.
+        for arg_name, value in {"height": height, "width": width, "x_position": x_position,
+                                "y_position": y_position, "z_position": z_position,
+                                "tab_order": tab_order, "background_color_alpha": background_color_alpha,
+                                "border_width": border_width}.items():
+            check_int(arg_name, value)
+        check_percent("fill_color_alpha", fill_color_alpha)
+        check_percent("background_color_alpha", background_color_alpha)
+        check_color("background_color", background_color)
+        check_color("fill_color", fill_color)
+        check_color("border_color", border_color)
 
         # visual id unique?
         self.new_visual_folder = os.path.join(self.page.visuals_folder, self.visual_id)
@@ -80,17 +92,6 @@ class _Visual:
 
         if os.path.isdir(self.new_visual_folder) is True:
             raise ValueError('A visual with that visual_id already exists! Try using a different visual_id')
-
-        os.makedirs(self.new_visual_folder)
-
-        # variable type checks
-        for var in [self.height, self.width, self.x_position, self.y_position, self.z_position, self.tab_order, self.background_color_alpha]:
-            # Get the name of the variable from the locals()var_name = [name for name, value in locals().items() if value is var][0]
-
-            if var is not None:
-                if not isinstance(var, int):
-                    raise ValueError(f"Sorry! The {var} variable must be an integer. Please confirm you didn't put quotes around a number")
-
 
         # Define the generic json for the visual
         self.visual_json = {
@@ -116,7 +117,7 @@ class _Visual:
                                 "altText": {
                                     "expr": {
                                         "Literal": {
-                                            "Value": f"'{self.alt_text}'"
+                                            "Value": pbi_literal(self.alt_text)
                                             }
                                         }
                                     }}
@@ -161,7 +162,7 @@ class _Visual:
                         "text": {
                             "expr": {
                                 "Literal": {
-                                    "Value": f"'{self.visual_title}'"
+                                    "Value": pbi_literal(self.visual_title)
                                 }
                             }
                         }
@@ -205,7 +206,7 @@ class _Visual:
                                 "color": {
                                     "expr": {
                                         "Literal": {
-                                            "Value": f"'{self.background_color}'"
+                                            "Value": pbi_literal(self.background_color)
                                         }
                                     }
                                 }
@@ -272,7 +273,7 @@ class _Visual:
 
 
                 if "fillColor" in obj.get("properties"):
-                    obj["properties"]["fillColor"]["solid"]["color"]["expr"]["Literal"]["Value"] =  f"'{self.fill_color}'"
+                    obj["properties"]["fillColor"]["solid"]["color"]["expr"]["Literal"]["Value"] =  pbi_literal(self.fill_color)
 
 
         if self.fill_color_alpha is not None:
@@ -342,7 +343,7 @@ class _Visual:
 
                 # change width from default
                 if "lineColor" in obj.get("properties", {}):
-                    obj["properties"]["lineColor"]["solid"]["color"]["expr"]["Literal"]["Value"] = f"'{self.border_color}'"
+                    obj["properties"]["lineColor"]["solid"]["color"]["expr"]["Literal"]["Value"] = pbi_literal(self.border_color)
 
 
 
@@ -354,3 +355,15 @@ class _Visual:
         # add the parent group id if the user supplies one
         if self.parent_group_id is not None:
             self.visual_json["parentGroupName"] = self.parent_group_id
+
+    def _save(self):
+        """Create the visual's folder and write visual.json.
+
+        Subclasses call this last, after all their own validation, so a
+        rejected visual never leaves a folder behind.
+        """
+        if os.path.isdir(self.new_visual_folder):
+            raise ValueError('A visual with that visual_id already exists! Try using a different visual_id')
+        os.makedirs(self.new_visual_folder)
+        with open(self.visual_json_path, "w", encoding="utf-8") as file:
+            json.dump(self.visual_json, file, indent=2)

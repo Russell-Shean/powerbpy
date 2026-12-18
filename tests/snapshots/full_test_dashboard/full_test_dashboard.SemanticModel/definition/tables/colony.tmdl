@@ -2,82 +2,97 @@ table colony
 	lineageTag: <UUID>
 
 	column 'year'
-		dataType: double
+		dataType: int64
+		formatString: 0
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: year
+
+		annotation SummarizationSetBy = User
+
+	column 'months'
+		dataType: string
+		lineageTag: <UUID>
+		summarizeBy: none
+		sourceColumn: months
 
 		annotation SummarizationSetBy = Automatic
 
-		annotation PBI_FormatHint = {"isGeneralNumber":true}
+	column 'state'
+		dataType: string
+		lineageTag: <UUID>
+		summarizeBy: none
+		sourceColumn: state
+
+		annotation SummarizationSetBy = Automatic
 
 	column 'colony_n'
 		dataType: double
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: colony_n
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	column 'colony_max'
 		dataType: double
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: colony_max
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	column 'colony_lost'
 		dataType: double
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: colony_lost
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	column 'colony_lost_pct'
 		dataType: double
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: colony_lost_pct
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	column 'colony_added'
 		dataType: double
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: colony_added
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	column 'colony_reno'
 		dataType: double
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: colony_reno
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	column 'colony_reno_pct'
 		dataType: double
 		lineageTag: <UUID>
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: colony_reno_pct
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
@@ -88,7 +103,7 @@ table colony
 					Source = Csv.Document(File.Contents("<ROOT>\examples\data\colony.csv"),[Delimiter=",", Columns=10, Encoding=1252, QuoteStyle=QuoteStyle.None]),
 					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
 					#"Replaced Value" = Table.ReplaceValue(#"Promoted Headers","NA",null,Replacer.ReplaceValue,{"year", "months", "state", "colony_n", "colony_max", "colony_lost", "colony_lost_pct", "colony_added", "colony_reno", "colony_reno_pct"}),
-					#"Changed Type" = Table.TransformColumnTypes(#"Replaced Value",{  {"year", type number}, {"colony_n", type number}, {"colony_max", type number}, {"colony_lost", type number}, {"colony_lost_pct", type number}, {"colony_added", type number}, {"colony_reno", type number}, {"colony_reno_pct", type number}   })
+					#"Changed Type" = Table.TransformColumnTypes(#"Replaced Value",{{"year", Int64.Type}, {"months", type text}, {"state", type text}, {"colony_n", type number}, {"colony_max", type number}, {"colony_lost", type number}, {"colony_lost_pct", type number}, {"colony_added", type number}, {"colony_reno", type number}, {"colony_reno_pct", type number}})
 				in
 					#"Changed Type"
 

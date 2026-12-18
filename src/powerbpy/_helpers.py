@@ -1,0 +1,81 @@
+'''Internal helpers for quoting names and text and for validating arguments.'''
+
+import re
+
+_HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?$")
+
+
+def pbi_literal(text):
+    """Return ``text`` as a Power BI report literal: ``'text'`` with ``'`` doubled."""
+    return "'" + str(text).replace("'", "''") + "'"
+
+
+_PLAIN_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def tmdl_name(name, *, always=False):
+    """Return a TMDL object name, quoted (with ``'`` doubled) when it needs it.
+
+    Simple names (letters, digits, underscores) are left as they are, as
+    Power BI Desktop writes them. ``always=True`` quotes every name.
+    """
+    name = str(name)
+    if not always and _PLAIN_NAME.match(name):
+        return name
+    return "'" + name.replace("'", "''") + "'"
+
+
+def unquote_tmdl_name(name):
+    """Turn a TMDL object name into plain text (``'a b'`` -> ``a b``)."""
+    name = name.strip()
+    if len(name) >= 2 and name[0] == "'" and name[-1] == "'":
+        return name[1:-1].replace("''", "'")
+    return name
+
+
+def dax_table(name):
+    """Return a table reference for DAX (``'my table'``)."""
+    return "'" + str(name).replace("'", "''") + "'"
+
+
+def dax_column(table, column):
+    """Return a column reference for DAX (``'my table'[my column]``)."""
+    return f"{dax_table(table)}[{str(column).replace(']', ']]')}]"
+
+
+def m_string(text):
+    """Return ``text`` as a Power Query (M) string literal with ``"`` doubled."""
+    return '"' + str(text).replace('"', '""') + '"'
+
+
+def check_int(name, value, *, allow_none=True):
+    """Raise ValueError unless ``value`` is an int (``bool`` is not accepted)."""
+    if value is None and allow_none:
+        return
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(  # noqa: TRY004 - ValueError kept for backwards compatibility
+            f"Sorry! The {name} argument must be an integer, not {value!r}. "
+            "Please confirm you didn't put quotes around a number"
+        )
+
+
+def check_percent(name, value, *, minimum=0, maximum=100):
+    """Raise ValueError unless ``value`` is an int between ``minimum`` and ``maximum``."""
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be an integer between {minimum} and {maximum}, not {value!r}")
+
+
+def check_color(name, value):
+    """Raise ValueError unless ``value`` is ``None`` or a ``#RRGGBB``/``#RRGGBBAA`` hex code."""
+    if value is None:
+        return
+    if not isinstance(value, str) or not _HEX_COLOR.match(value):
+        raise ValueError(f"{name} must be a hex colour such as '#3086C3', not {value!r}")
+
+
+def check_colors(name, values):
+    """Check every colour in a list."""
+    for i, value in enumerate(values):
+        check_color(f"{name}[{i}]", value)
