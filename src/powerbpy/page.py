@@ -4,6 +4,9 @@
 
 
 import os
+import warnings
+
+from powerbpy._helpers import renamed_argument
 
 
 class _Page:
@@ -45,12 +48,6 @@ class _Page:
     def __init__(self,
                  dashboard,
                  page_id=None):
-
-        #from powerbpy.dashboard import Dashboard
-
-        #if not isinstance(dashboard, Dashboard):
-        #    raise TypeError("Pages must be attached to a Dashboard instance")
-
 
         # Define lists of objects that can be associated with a page
         self.background_images = []
@@ -116,7 +113,6 @@ class _Page:
                   *,
                   visual_id,
                  data_source,
-                 chart_title,
                  x_axis_title,
                  y_axis_title,
                  x_axis_var,
@@ -132,7 +128,9 @@ class _Page:
                  tab_order = -1001,
                  z_position = 6000,
                  parent_group_id = None,
-                 alt_text="A chart"):
+                 alt_text="A chart",
+                 visual_title=None,
+                 chart_title=None):
 
         '''Add a bar chart to a page
         Parameters
@@ -144,8 +142,10 @@ class _Page:
             The type of chart to build on the page. Known available types include: ["columnChart", "barChart", "clusteredBarChart" ]
         data_source : str
             The name of the dataset you want to use to build the chart. This corresponds to the dataset_name field in the add data functions. You must have already loaded the data to the dashboard.
-        chart_title : str
+        visual_title : str
             The title that displays above the chart.
+        chart_title : str
+            Deprecated: the old name of visual_title. It still works, with a DeprecationWarning.
         x_axis_title : str
             Text to display on the x axis
         y_axis_title : str
@@ -165,7 +165,7 @@ class _Page:
         width : int
             The width of the chart on the page
         tab_order : int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions).
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         alt_text : str
             Alternate text for the visualization can be provided as an argument. This is important for screen readers (accessibility) or if the visualization doesn't load properly.
         parent_group_id : str
@@ -176,11 +176,13 @@ class _Page:
 
         from powerbpy.chart import _Chart
 
+        visual_title = renamed_argument("chart_title", chart_title, "visual_title", visual_title)
+
         chart = _Chart(self,
                       visual_id=visual_id,
                       chart_type=chart_type,
                  data_source=data_source,
-                 visual_title=chart_title,
+                 visual_title=visual_title,
                  x_axis_title=x_axis_title,
                  y_axis_title=y_axis_title,
                  x_axis_var=x_axis_var,
@@ -241,7 +243,7 @@ class _Page:
         z_position : int
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
         tab_order : int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions).
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         text_align : str
             Horizontal alignment of the text: "left", "center" or "right". Defaults to "left".
         font_weight : str
@@ -324,7 +326,7 @@ class _Page:
         z_position : int
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
         tab_order : int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions).
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         fill_color : str
             Hex code for the background (fill) color you'd like to use for the button. Defaults to blue (#3086C3).
         fill_color_alpha : int
@@ -404,7 +406,7 @@ class _Page:
         z_position : int
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
         tab_order : int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions).
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         title : str
             An optional title to add to the slicer.
         background_color : str
@@ -485,7 +487,7 @@ class _Page:
         z_position : int
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
         tab_order : int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions).
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         card_title : int
             An optional title to add to the card.
         font_weight : str
@@ -595,7 +597,7 @@ class _Page:
         z_position : int
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
         tab_order : int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions).
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         parent_group_id : str
             This should be a valid id code for another Power BI visual. If supplied the current visual will be nested inside the parent group.
         alt_text : str
@@ -635,7 +637,7 @@ class _Page:
         return shape_map
 
     # pylint: disable=too-many-arguments
-    def add_sanky_chart(self,
+    def add_sankey_chart(self,
                         *,
                          visual_id,
                             data_source,
@@ -648,18 +650,20 @@ class _Page:
                             y_position,
                             height,
                             width,
-                            chart_title,
+                            visual_title=None,
                             link_colors=None,
-                            alt_text="A sanky chart",
+                            alt_text="A Sankey chart",
                             parent_group_id=None,
                             background_color="#FFFFFF",
                             background_color_alpha=None,
-                            chart_title_font_size = 17,
+                            visual_title_font_size = 17,
                             tab_order = -1001,
-                            z_position = 6000):
+                            z_position = 6000,
+                            chart_title=None,
+                            chart_title_font_size=None):
 
 
-        '''Add a sanky chart to a page
+        '''Add a Sankey chart to a page
         Parameters
         ----------
         visual_id : str
@@ -667,23 +671,25 @@ class _Page:
         data_source : str
             The name of the dataset you want to use to build the chart. This corresponds to the dataset_name field in the add data functions. You must have already loaded the data to the dashboard.
         starting_var : str
-            Which variable from the data_source, do you want to use for the left side of the sanky chart?
+            Which variable from the data_source, do you want to use for the left side of the Sankey chart?
         starting_var_values : list
-            Which individual values do you want to use for the left side of the sanky chart? In general, this will probably mean all the unique values in the starting_var column. This function assumes that you already know the structure of your data and can pass a list of unique values.
+            The values of starting_var that you want to give link colours to, usually all of its unique values. They choose link colours only: the chart draws a node for every value in the data, whether it is listed or not, and Power BI's Sankey visual decides the order of the nodes itself.
         ending_var : str
-            Which variable from the data_source, do you want to use for the right side of the sanky chart?
+            Which variable from the data_source, do you want to use for the right side of the Sankey chart?
         ending_var_values : list
-            Which individual values do you want to use for the right side of the sanky chart? In general, this will probably mean all the unique values in the starting_var column. This function assumes that you already know the structure of your data and can pass a list of unique values.
+            The values of ending_var that you want to give link colours to, usually all of its unique values. Like starting_var_values, they don't change which nodes are drawn or their order.
         values_from_var : str
             This is the variable that you want to count unique instances of as grouped by starting and ending variables. For now it only counts unique variables, but I'd like to add the option to provide a sum too.
-        chart_title : str
+        visual_title : str
             Title to display above the chart.
         alt_text : str
             Alternate text for the visualization can be provided as an argument. This is important for screen readers (accessibility) or if the visualization doesn't load properly.
-        chart_title_font_size : int
-            Chart title font size
+        visual_title_font_size : int
+            Font size of the title. Defaults to 17.
+        chart_title, chart_title_font_size :
+            Deprecated: the old names of visual_title and visual_title_font_size. They still work, with a DeprecationWarning.
         link_colors : list
-            Here you can provide a list of Hex code colors for the connections between the different categories in the Sanky chart. In general this should be equal to the length of starting_var_values multiplied by the length of ending_var_values. If an argument is not provided the function assigns default colors.
+            Hex colour codes for the links, one per pair of values: len(starting_var_values) * len(ending_var_values) colours, in the order (first starting value, first ending value), (first starting value, second ending value), and so on. If not provided, every link leaving the same starting value gets the same theme colour.
         x_position : int
             The x coordinate of where you want to put the chart on the page. The origin is the page's top left corner.
         y_position : int
@@ -693,7 +699,7 @@ class _Page:
         width : int
             The width of the chart on the page
         tab_order : int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions).
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         z_position : int
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
         parent_group_id : str
@@ -702,9 +708,14 @@ class _Page:
 
 
 
-        from powerbpy.sanky_chart import _SankyChart
+        from powerbpy.sankey_chart import _SankeyChart
 
-        sanky_chart = _SankyChart(self,
+        visual_title = renamed_argument("chart_title", chart_title, "visual_title", visual_title)
+        visual_title_font_size = renamed_argument("chart_title_font_size", chart_title_font_size,
+                                                  "visual_title_font_size", visual_title_font_size,
+                                                  new_default=17)
+
+        sankey_chart = _SankeyChart(self,
                             visual_id=visual_id,
                             data_source=data_source,
                             starting_var=starting_var,
@@ -716,18 +727,23 @@ class _Page:
                             y_position=y_position,
                             height=height,
                             width=width,
-                            chart_title=chart_title,
+                            visual_title=visual_title,
                             link_colors=link_colors,
                             alt_text=alt_text,
                             parent_group_id=parent_group_id,
                             background_color=background_color,
                             background_color_alpha=background_color_alpha,
-                            chart_title_font_size = chart_title_font_size,
+                            visual_title_font_size = visual_title_font_size,
                             tab_order = tab_order,
                             z_position = z_position)
 
-        self.visuals.append(sanky_chart)
-        return sanky_chart
+        self.visuals.append(sankey_chart)
+        return sankey_chart
+
+    def add_sanky_chart(self, **kwargs):
+        '''Deprecated: the old, misspelled name of add_sankey_chart(). It still works, with a DeprecationWarning.'''
+        warnings.warn("add_sanky_chart() is deprecated; use add_sankey_chart()", DeprecationWarning, stacklevel=2)
+        return self.add_sankey_chart(**kwargs)
 
     # pylint: disable=too-many-arguments
     def add_table(self,
@@ -775,7 +791,7 @@ class _Page:
         width : int
             The width of the table on the page.
         tab_order : int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions).
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         z_position : int
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
         parent_group_id : str
@@ -855,7 +871,7 @@ class _Page:
         fill_color_alpha: int
             Transparency of the fill color, between 0 and 100. Defaults to None (opaque).
         tab_order: int
-            The order which the screen reader reads different elements on the page. Defaults to -1001.
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         z_position: int
             The z index for the visual. (Larger number means more to the front.) Defaults to 6000.
         parent_group_id: str

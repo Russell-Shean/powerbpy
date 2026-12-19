@@ -2,7 +2,7 @@
 
 import os
 
-from powerbpy._helpers import pbi_literal
+from powerbpy._pbi_json import DEFAULT_SELECTOR, theme_color
 from powerbpy.visual import _Visual
 
 
@@ -52,7 +52,7 @@ class _Button(_Visual):
         z_position: int
             The z index for the visual. (Larger number means more to the front, smaller number means more to the back). Defaults to 6000
         tab_order: int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correspond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions)
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         background_color: str
             Hex code for the background (fill) color you'd like to use for the button. Defaults to blue (#3086C3)
         background_color_alpha: int
@@ -97,159 +97,22 @@ class _Button(_Visual):
         # Update the visual type
         self.visual_json["visual"]["visualType"] = "actionButton"
 
-        ## objects
-        self.visual_json["visual"]["objects"]["icon"] =  [
-               {"properties": {
-                 "shapeType": {
-                   "expr": {
-                                "Literal": {
-                                    "Value": "'blank'"
-                                }
-                            }
-                        }
-                    },
-                    "selector": {
-                        "id": "default"
-                    }
-                }
-            ]
+        self.set_object("icon", {"shapeType": "blank"}, selector=DEFAULT_SELECTOR)
+        self.set_object("outline", {"show": False})
 
-        self.visual_json["visual"]["objects"]["outline"] = [
-                {
-                    "properties": {
-                        "show": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "false"
-                                }
-                            }
-                        }
-                    }
-                }
-            ]
+        # The label: Desktop writes "show" and the text as two entries
+        self.set_object("text", {"show": True})
+        self.set_object("text", {"text": label, "fontColor": theme_color(0), "bold": True},
+                        selector=DEFAULT_SELECTOR, append=True)
 
-        self.visual_json["visual"]["objects"]["text"] = [
-                {
-                    "properties": {
-                        "show": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "true"
-                                }
-                            }
-                        }
-                    }
-                },
-                {
-                    "properties": {
-                        "text": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": pbi_literal(label)
-                                }
-                            }
-                        },
-                        "fontColor": {
-                            "solid": {
-                                "color": {
-                                    "expr": {
-                                        "ThemeDataColor": {
-                                            "ColorId": 0,
-                                            "Percent": 0
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "bold": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "true"
-                                }
-                            }
-                        }
-                    },
-                    "selector": {
-                        "id": "default"
-                    }
-                }
-            ]
-
-        # Visual container object
-        self.visual_json["visual"]["visualContainerObjects"]["title"] = [
-                {
-                    "properties": {
-                        "text": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "'DOWNLOAD'"
-                                }
-                            }
-                        }
-                    }
-                }
-            ]
-
-        # add the how created notation
+        self.set_object("title", {"text": "DOWNLOAD"}, container=True)
         self.visual_json["howCreated"] = "InsertVisualButton"
 
-        # add a link that the button will open when clicked
-        # but only if the user supplied a link
+        # What the button does when clicked
         if url_link is not None:
-            self.visual_json["visual"]["visualContainerObjects"]["visualLink"] =  [
-                    {
-                        "properties": {
-                            "show": {
-                                "expr": {
-                                    "Literal": {
-                                        "Value": "true"
-                                    }
-                                }
-                            },
-                            "type": {
-                                "expr": {
-                                    "Literal": {
-                                        "Value": "'WebUrl'"
-                                    }
-                                }
-                            },
-                            "webUrl": {
-                                "expr": {
-                                    "Literal": {
-                                        "Value": pbi_literal(url_link)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                ]
-
+            self.set_object("visualLink", {"show": True, "type": "WebUrl", "webUrl": url_link}, container=True)
         if page_navigation_link is not None:
-            self.visual_json["visual"]["visualContainerObjects"]["visualLink"] = [
-                {
-            "properties": {
-                "show": {
-                    "expr": {
-                        "Literal": {
-                            "Value": "true"
-                        }
-                    }
-                },
-                "type": {
-                    "expr": {
-                        "Literal": {
-                            "Value": "'PageNavigation'"
-                        }
-                    }
-                },
-                "navigationSection": {
-                    "expr": {
-                        "Literal": {
-                            "Value": pbi_literal(page_navigation_link)
-                        }
-                    }
-                }
-            }}]
+            self.set_object("visualLink", {"show": True, "type": "PageNavigation",
+                                           "navigationSection": page_navigation_link}, container=True)
 
-        # Write out the new json
         self._save()

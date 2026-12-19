@@ -1,6 +1,7 @@
 """A class representing table visuals"""
 
 
+from powerbpy._pbi_json import column_projection
 from powerbpy.visual import _Visual
 
 
@@ -57,7 +58,7 @@ class _Table(_Visual):
         width: int
             Width of table on the page
         tab_order: int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correpond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions)
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         z_position: int
             The z index for the visual. (Larger number means more to the front, smaller number means more to the back). Defaults to 6000
 
@@ -90,76 +91,17 @@ class _Table(_Visual):
         self.visual_json["$schema"] = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.3.0/schema.json"
 
         ## query -----
-        self.visual_json["visual"]["query"] = {
-            "queryState": {
-                "Values": {
-                    "projections": []
-                }
-            }
-        }
+        # One column of the table per variable
+        self.set_query({"Values": [column_projection(data_source, variable) for variable in variables]})
 
-        # Objects
         self.visual_json["visual"]["objects"]["columnWidth"] = []
+        self.set_object("total", {"totals": add_totals_row is True})
 
-        self.visual_json["visual"]["objects"]["total"] = [
-                {
-                    "properties": {
-                        "totals": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "false"
-                                }
-                            }
-                        }
-                    }
-                }
-            ]
-
-        # loop through the variables and add them to the json
-        for variable in variables:
-
-            # Add to the visual bit
-            self.visual_json["visual"]["query"]["queryState"]["Values"]["projections"].append(
-
-
-                        {
-                            "field": {
-                                "Column": {
-                                    "Expression": {
-                                        "SourceRef": {
-                                            "Entity": data_source
-                                        }
-                                    },
-                                    "Property": variable
-                                }
-                            },
-                            "queryRef": f"{data_source}.{variable}",
-                            "nativeQueryRef": variable
-                        }
-
-            )
-
-
-        # Adjust column widths if provided
         if column_widths:
             for col_name, col_width in column_widths.items():
                 if col_name not in variables:
                     raise ValueError(f"column_widths has {col_name!r}, which is not in variables")
-                self.visual_json["visual"]["objects"]["columnWidth"].append({
-                    "properties": {
-                        "value": {"expr": {"Literal": {"Value": f"{col_width}D"}}}
-                    },
-                    "selector": {"metadata": f"{data_source}.{col_name}"},
-                })
+                self.set_object("columnWidth", {"value": col_width},
+                                selector={"metadata": f"{data_source}.{col_name}"}, append=True)
 
-        # Add a totals row if the user asks for it
-        if add_totals_row is True:
-            for total_entry in self.visual_json.get("visual", {}) \
-                                                                 .get("objects", {}) \
-                                                                 .get("total", []):
-
-                total_entry["properties"]["totals"]["expr"]["Literal"]["Value"] = "true"
-
-
-        # Write out the new json
         self._save()

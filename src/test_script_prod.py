@@ -70,7 +70,7 @@ def build_test_dashboard(dashboard_path, data_dir="examples/data"):
     page1.add_chart(visual_id = "colonies_lost_by_year",
             chart_type = "columnChart",
             data_source = "colony",
-            chart_title = "Number of Bee Colonies Lost per Year",
+            visual_title = "Number of Bee Colonies Lost per Year",
             x_axis_title = "Year",
             y_axis_title = "Number of Colonies",
             x_axis_var = "year",
@@ -153,10 +153,10 @@ def build_test_dashboard(dashboard_path, data_dir="examples/data"):
                   z_position = 6000 )
 
 
-    page3.add_sanky_chart(
-                  visual_id = "sales_sanky",
+    page3.add_sankey_chart(
+                  visual_id = "sales_sankey",
                   data_source = "sales_final_dataset",
-                  chart_title="Store Starting and Ending Size",
+                  visual_title="Store Starting and Ending Size",
                   starting_var="Starting Size",
                   starting_var_values=["Large", "Medium", "Small"],
                   ending_var="Ending Size",
@@ -170,10 +170,10 @@ def build_test_dashboard(dashboard_path, data_dir="examples/data"):
 
 
 
-    page4.add_sanky_chart(
-                  visual_id = "sales_sanky",
+    page4.add_sankey_chart(
+                  visual_id = "sales_sankey",
                   data_source = "sales_final_dataset",
-                  chart_title="Store Starting and Ending Size",
+                  visual_title="Store Starting and Ending Size",
                   starting_var="Starting Size",
                   starting_var_values=["Large", "Medium", "Small"],
                   ending_var="Ending Size",

@@ -5,7 +5,8 @@
 
 
 
-from powerbpy._helpers import check_color, pbi_literal
+from powerbpy._helpers import check_color
+from powerbpy._pbi_json import measure, projection, solid_color
 from powerbpy.visual import _Visual
 
 
@@ -59,7 +60,7 @@ class _Card(_Visual):
         z_position: int
             The z index for the visual. (Larger number means more to the front, smaller number means more to the back). Defaults to 6000
         tab_order: int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correpond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions)
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         visual_title: int
             An optional title to add to the card.
         font_weight: str
@@ -98,103 +99,17 @@ class _Card(_Visual):
         # Update the visual type
         self.visual_json["visual"]["visualType"] = "card"
 
-        # add chart specific sections to the json ------------------------------------------------
+        # The measure the card shows
+        self.set_query({"Values": [projection(measure(data_source, measure_name),
+                                              f"{data_source}.{measure_name}", measure_name)]},
+                       sort_definition={"isDefaultSort": True})
 
-        ## query -----
-        self.visual_json["visual"]["query"] = {
-            "queryState": {
-                "Values": {
-                    "projections": [
-                        {
-                            "field": {
-                                "Measure": {
-                                    "Expression": {
-                                        "SourceRef": {
-                                            "Entity": data_source
-                                        }
-                                    },
-                                    "Property": measure_name
-                                }
-                            },
-                            "queryRef": f"{data_source}.{measure_name}",
-                            "nativeQueryRef": measure_name
-                        }
-                    ]
-                }
-            },
-            "sortDefinition": {
-                "isDefaultSort": True
-            }
-        }
-
-        self.visual_json["visual"]["objects"]["categoryLabels"] =  [
-                {
-                    "properties": {
-                        "show": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "false"
-                                }
-                            }
-                        }
-                    }
-                }
-            ]
-
-        self.visual_json["visual"]["objects"]["labels"] = [
-                {
-                    "properties": {
-                        "fontSize": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": f"{font_size}D"
-                                }
-                            }
-                        },
-                        "fontFamily": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "'''Segoe UI'', wf_segoe-ui_normal, helvetica, arial, sans-serif'"
-                                }
-                            }
-                        },
-                        font_weight: {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "true"
-                                }
-                            }
-                        },
-
-                        "color": {
-                            "solid": {
-                                "color": {
-                                    "expr": {
-                                        "Literal": {
-                                            "Value": pbi_literal(font_color)
-
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            ]
-
-        self.visual_json["visual"]["visualContainerObjects"]["visualHeader"] = [
-                {
-                    "properties": {
-                        "show": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "false"
-                                }
-                            }
-                        }
-                    }
-                }
-            ]
+        self.set_object("categoryLabels", {"show": False})
+        self.set_object("labels", {"fontSize": font_size,
+                                   "fontFamily": "'Segoe UI', wf_segoe-ui_normal, helvetica, arial, sans-serif",
+                                   font_weight: True,
+                                   "color": solid_color(font_color)})
+        self.set_object("visualHeader", {"show": False}, container=True)
 
         # Write out the new json
         self._save()

@@ -1,7 +1,7 @@
 """A class representing shapes added dashboards"""
 
 
-from powerbpy._helpers import pbi_literal
+from powerbpy._pbi_json import literal
 from powerbpy.visual import _Visual
 
 
@@ -61,7 +61,7 @@ class _Shape(_Visual):
         width : int
             Width of shape on the page
         tab_order : int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correpond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions)
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         z_position : int
             The z index for the visual. (Larger number means more to the front, smaller number means more to the back). Defaults to 6000.
         parent_group_id : str
@@ -98,37 +98,8 @@ class _Shape(_Visual):
         self.visual_json["$schema"] = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json"
 
         ## objects
-        self.visual_json["visual"]["objects"]["shape"] = [
-             { "properties": {
-            "tileShape": {
-                 "expr": {
-                    "Literal": {
-                        "Value": pbi_literal(shape_type)
-                        }
-              }
-            }
-          }
-        }
-        ]
+        self.set_object("shape", {"tileShape": shape_type})
+        # Desktop stores the angle as a whole number (L), not a double (D)
+        self.set_object("rotation", {"shapeAngle": literal(shape_rotation_angle, suffix="L")})
 
-
-        # Set the rotation angle
-        self.visual_json["visual"]["objects"]["rotation"] = [
-               {
-              "properties": {
-                "shapeAngle": {
-                    "expr": {
-                        "Literal": {
-                            "Value": f"{shape_rotation_angle}L"
-                            }
-                            }
-                            }}
-
-
-        }
-
-        ]
-
-
-        # Write out the new json
         self._save()

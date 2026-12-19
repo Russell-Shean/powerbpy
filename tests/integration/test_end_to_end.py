@@ -49,7 +49,7 @@ def test_full_dashboard_visuals(built_scenario):
     assert by_page["page2"]["bigfoots_by_county_map"] == "shapeMap"
     assert by_page["page2"]["season_slicer"] == "slicer"
     assert sum(name.startswith("bigfoots_by_county_map_legend_box") for name in by_page["page2"]) == 6
-    assert by_page["page3"] == {"sales_sanky": by_page["page4"]["sales_sanky"], "sales_table": "tableEx"}
+    assert by_page["page3"] == {"sales_sankey": by_page["page4"]["sales_sankey"], "sales_table": "tableEx"}
     assert by_page["page4"]["4th_page_arrow"] == "shape"
     assert by_page["page4"]["test_box"] == "textbox"
     assert "page5" not in by_page

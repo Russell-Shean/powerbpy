@@ -44,8 +44,6 @@ class _LocalCsv(_DataSet):
 
         # write out M code
 
-        # for debugging:
-        #print(f"column attributes:\n {col_attributes}\n\n")
 
         # define tricky bits of code
         replacement_values = ", ".join(m_string(name) for name in self.col_attributes["col_names"])
@@ -165,7 +163,6 @@ class _BlobCsv(_DataSet):
 
         elif sas_url is not None:
 
-            print("You provided an SAS url!")
             self.dataset = pd.read_csv(sas_url)
 
 

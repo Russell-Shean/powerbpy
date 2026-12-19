@@ -109,7 +109,7 @@ Here's how you can add a bar chart to your dashboard. To add the chart you'll ne
         
   1. `visual_id` - Give your chart a unique id that you'll remember. (Power BI's default is to generate a UUID, which will be unique, but also impossible to remember. This id needs to be different from all the other visual id's in the dashboard. It will also be the name of the file inside the Power BI project folder).      
   2. `data_source` - The name of the data source you want to use for the visual. This corresponds to the dataset_name field in the add data functions. You must have already loaded the data to the dashboard.     
-  3. `chart_title` - The title that will display at the top of the chart.    
+  3. `visual_title` - The title that will display at the top of the chart.    
   4. `x_axis_title` - This is the text that will label the x axis.       
   5. `y_axis_title` - This is the text that will label the y axis.       
   6. `x_axis_var` - This is the variable to use for the x axis.        
@@ -126,7 +126,7 @@ Here's some example code that adds a bar chart showing bee colonies lost per yea
 page1.add_chart(visual_id = "colonies_lost_by_year", 
 	      chart_type = "columnChart",
 	      data_source = "colony",
-	      chart_title = "Number of Bee Colonies Lost per Year",
+	      visual_title = "Number of Bee Colonies Lost per Year",
 	      x_axis_title = "Year",
 	      y_axis_title = "Number of Colonies",
 	      x_axis_var = "year",
@@ -297,7 +297,7 @@ If the code worked, you should see a map that looks like this:
 ![Example of a dashboard](https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/page2.gif?raw=true)     
     
 ## Add a table      
-The [sanky chart and table](https://www.russellshean.com/powerbpy/example_dashboards/Sanky%20Chart%20and%20Table/chart_and_table.html) demonstration dashboard tutorial shows the same table I add here, but this tutorial provides slightly more detail about the `add_table()` method's arguments. This method lets you add a table to display tabular data to users. You have the option to choose which columns in the dataset to display, add an optional title, and add an optional summary row that shows totals for each column. The following arguments are required:        
+The [sankey chart and table](https://www.russellshean.com/powerbpy/example_dashboards/Sankey%20Chart%20and%20Table/chart_and_table.html) demonstration dashboard tutorial shows the same table I add here, but this tutorial provides slightly more detail about the `add_table()` method's arguments. This method lets you add a table to display tabular data to users. You have the option to choose which columns in the dataset to display, add an optional title, and add an optional summary row that shows totals for each column. The following arguments are required:        
 
   1. `visual_id` - Please choose a unique id to use to identify the table. 
   2. `data_source` - The name of the dataset you want to display in the table. This corresponds to the dataset_name field in the add data functions. You must have already loaded the data to the dashboard.
@@ -345,8 +345,8 @@ page3.add_table(
 If the code worked, you should see a table that looks like this:    
 ![Example of a table](https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/table_example.png)    
    
-## Add Sanky chart
-The [WOW demonstration](https://www.russellshean.com/powerbpy/example_dashboards/Sanky%20Chart%20and%20Table/chart_and_table.html) that the table example [comes from](https://workout-wednesday.com/pbi-2025-w13/) also included an example of adding a sanky chart. The Sanky chart lets you show changes across time. For the method you will need to specify:     
+## Add Sankey chart
+The [WOW demonstration](https://www.russellshean.com/powerbpy/example_dashboards/Sankey%20Chart%20and%20Table/chart_and_table.html) that the table example [comes from](https://workout-wednesday.com/pbi-2025-w13/) also included an example of adding a sankey chart. The Sankey chart lets you show changes across time. For the method you will need to specify:     
      
   - a data source to use      
   - the variable to use on the starting (left) side of the chart       
@@ -354,32 +354,32 @@ The [WOW demonstration](https://www.russellshean.com/powerbpy/example_dashboards
   - the individual values from both the starting and ending variables that you want to display on the visual     
   - the variable that you use to count the changes over time and determine the size of arrows and bars.      
       
-  The Sanky chart uses a custom visual definition that is loaded automatically with the Power Bpy package. Here are the required method arguments:      
+  The Sankey chart uses a custom visual definition that is loaded automatically with the Power Bpy package. Here are the required method arguments:      
     
   1. `visual_id` - Please choose a unique id to use to identify the chart. 
   2. `data_source` - The name of the dataset you want to use to build the chart. This corresponds to the dataset_name field in the add data functions. You must have already loaded the data to the dashboard.
-  3. `starting_var` - Which variable from the data_source, do you want to use for the left side of the sanky chart.
-  4. `starting_var_values` - Which individual values do you want to use for the left side of the sanky chart? In general, this will probably mean all the unique values in the starting_var column. This function assumes that you already know the structure of your data and can pass a list of unique values.       
-  5. `ending_var` - Which variable from the data_source do you want to use for the right side of the sanky chart?   
-  6. `ending_var_values` - Which individual values do you want to use for the right side of the sanky chart? In general, this will probably mean all the unique values in the starting_var column. This function assumes that you already know the structure of your data and can pass a list of unique values.       
+  3. `starting_var` - Which variable from the data_source, do you want to use for the left side of the sankey chart.
+  4. `starting_var_values` - Which individual values do you want to use for the left side of the sankey chart? In general, this will probably mean all the unique values in the starting_var column. This function assumes that you already know the structure of your data and can pass a list of unique values.       
+  5. `ending_var` - Which variable from the data_source do you want to use for the right side of the sankey chart?   
+  6. `ending_var_values` - Which individual values do you want to use for the right side of the sankey chart? In general, this will probably mean all the unique values in the starting_var column. This function assumes that you already know the structure of your data and can pass a list of unique values.       
   7. `values_from_var` - This is the variable that you want to count unique instances of as grouped by starting and ending variables. For now it only counts unique variables, but I'd like to add the option to provide a sum too.      
-  8. `chart_title` - The title to display above the chart.      
+  8. `visual_title` - The title to display above the chart.      
   9. `x_position` - The x coordinate of where you want to put the chart on the page. The origin is the page's top left corner.   
   10. `y_position` - The y coordinate of where you want to put the chart on the page. The origin is the page's top left corner.    
   11. `height` - The height of the chart on the page.     
   12. `width` - The width of the chart on the page.      
 
-Additional optional arguments are available and are described in the [function documentation](https://www.russellshean.com/powerbpy/reference/page._Page.html#powerbpy.page._Page.add_sanky_chart).The arguments unique to this method include:      
+Additional optional arguments are available and are described in the [function documentation](https://www.russellshean.com/powerbpy/reference/page._Page.html#powerbpy.page._Page.add_sankey_chart).The arguments unique to this method include:      
 
-  13. `link_colors` - Here you can provide a list of hex code colors for the connections between the different categories in the sanky chart. In general this should be equal to the length of starting_var_values multiplied by the length of ending_var_values. If you don't provide a list of colors to the link_colors argument the function assigns default colors.     
+  13. `link_colors` - Here you can provide a list of hex code colors for the connections between the different categories in the sankey chart. In general this should be equal to the length of starting_var_values multiplied by the length of ending_var_values. If you don't provide a list of colors to the link_colors argument the function assigns default colors.     
 
-Here's some example code showing how to create a sanky dashboard:     
+Here's some example code showing how to create a sankey dashboard:     
 ```python
-# Add a sanky chart to page 3
-page3.add_sanky_chart(
-              visual_id = "sales_sanky",
+# Add a sankey chart to page 3
+page3.add_sankey_chart(
+              visual_id = "sales_sankey",
               data_source = "sales_final_dataset",
-              chart_title="Store Starting and Ending Size",
+              visual_title="Store Starting and Ending Size",
               starting_var="Starting Size",
               starting_var_values=["Large", "Medium", "Small"],
               ending_var="Ending Size",
@@ -393,8 +393,8 @@ page3.add_sanky_chart(
 
 ```
 
-If the code worked, you should see a sanky chart just to the right of the table that looks like this:    
-![Example of a table](https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/sanky1_example.png)      
+If the code worked, you should see a sankey chart just to the right of the table that looks like this:    
+![Example of a table](https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/sankey1_example.png)      
     
 Now let's show an example of what can be done with the `link_colors` argument. This allows you to provide a list of hex codes for each arrow, (link if you're using Power BI's internal vocab). Using this argument you can provide custom colors for each of the arrows, or highlight one arrow in particular with color. Here's an example of changing the arrow colors to red, yellow, and green and also highlighting just one of the arrows by making it pink:    
    
@@ -402,11 +402,11 @@ Now let's show an example of what can be done with the `link_colors` argument. T
 # Add a new page
 page4 = my_dashboard.new_page(page_name = "Table Page 2")
 
-# Add a different version of the sanky chart to the new page
-page4.add_sanky_chart(
-              visual_id = "sales_sanky",
+# Add a different version of the sankey chart to the new page
+page4.add_sankey_chart(
+              visual_id = "sales_sankey",
               data_source = "sales_final_dataset",
-              chart_title="Store Starting and Ending Size",
+              visual_title="Store Starting and Ending Size",
               starting_var="Starting Size",
               starting_var_values=["Large", "Medium", "Small"],
               ending_var="Ending Size",
@@ -422,8 +422,8 @@ page4.add_sanky_chart(
               )
 
 ```
-If the code worked, you should see a sanky chart that looks like this:     
-![Example of a table](https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/sanky2_example.png)      
+If the code worked, you should see a sankey chart that looks like this:     
+![Example of a table](https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/sankey2_example.png)      
     
 ## Load an existing dashboard
 If you've been experimenting on your own you may have noticed that you get an error if you run `Dashboard.create()` with a non-empty path. That is because `Dashboard.create()` doesn't just initiate a new instance of the dashboard class, it also creates a set of files representing a new blank Power BI dashboard. The error is there to prevent you from accidentally overwriting an existing dashboard. If you want to create an instance of the Dashboard class that represents a pre-existing dashboard, you can use `Dashboard.load()` to load the dashboard into python instead. Here's an example:

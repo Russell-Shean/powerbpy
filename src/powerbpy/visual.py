@@ -3,7 +3,8 @@
 import json
 import os
 
-from powerbpy._helpers import check_color, check_int, check_percent, pbi_literal
+from powerbpy._helpers import check_color, check_int, check_percent
+from powerbpy._pbi_json import DEFAULT_SELECTOR, object_entry, solid_color
 
 
 class _Visual:
@@ -41,12 +42,6 @@ class _Visual:
                   border_color=None
                   ):
 
-        #from powerbpy.page import _Page
-
-        # checks ---------------------------------------------------------
-        #if not isinstance(page, _Page):
-        #    raise TypeError("Visuals must be added to a specific page")
-
         self.page = page
         self.dashboard = page.dashboard
         self.visual_id = visual_id
@@ -71,7 +66,6 @@ class _Visual:
         self.powerbi_schema = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.3.0/schema.json"
         self.visual_type = "GENERIC_VISUAL"
 
-
         # checks --------------------------------------------------------------------------------------------------------------
         # Everything is validated before anything is written to disk, so a
         # rejected visual leaves nothing behind and its visual_id can be reused.
@@ -93,7 +87,7 @@ class _Visual:
         if os.path.isdir(self.new_visual_folder) is True:
             raise ValueError('A visual with that visual_id already exists! Try using a different visual_id')
 
-        # Define the generic json for the visual
+        # The JSON every visual starts from -------------------------------------------------
         self.visual_json = {
             "$schema": self.powerbi_schema,
             "name": self.visual_id,
@@ -104,257 +98,95 @@ class _Visual:
                 "height": self.height,
                 "width": self.width,
                 "tabOrder": self.tab_order,
-                },
-
+            },
             "visual": {
                 "visualType": self.visual_type,
                 "objects": {},
-
                 "visualContainerObjects": {
-                    "general": [
-                        {
-                            "properties": {
-                                "altText": {
-                                    "expr": {
-                                        "Literal": {
-                                            "Value": pbi_literal(self.alt_text)
-                                            }
-                                        }
-                                    }}
-                                    }
-                                ],
+                    "general": [object_entry({"altText": self.alt_text})],
                     "title": [],
-                    "background": [
-             {
-                    "properties": {
-                    "show": {
-                        "expr": {
-                            "Literal": {
-                                "Value": "false"
-                            }
-                        }
-                    }
-                }
-                }
-
-            ]
-                    } ,
-                "drillFilterOtherVisuals": True
-                 }
-
-                }
-
-        # Add a title to the visual if the user provides one
-        if self.visual_title is not None:
-            self.visual_json["visual"]["visualContainerObjects"]["title"].append(
-
-                {
-                    "properties": {
-                        "show": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "true"
-                                }
-                            }
-                        },
-
-
-                        "text": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": pbi_literal(self.visual_title)
-                                }
-                            }
-                        }
-
-
-                    }
-
-                }
-
-            )
-
-            if self.visual_title_font_size is not None:
-                self.visual_json["visual"]["visualContainerObjects"]["title"][0]["properties"]["fontSize"] = {
-                            "expr": {
-                                "Literal": {
-                                    "Value": f"{self.visual_title_font_size}D"
-                                }
-                            }
-                        }
-
-        # add a background color if the user provided one
-        if self.background_color is not None:
-            print(f"visual id: {self.visual_id}\nbackground_color:{self.background_color}\nbackground_color_alpha: {self.background_color_alpha}\n\n")
-            self.visual_json["visual"]["visualContainerObjects"]["background"].append( {
-                    "properties": {
-                        "show": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "true"
-                                }
-                            }
-                        }
-
-                    }
-                })
-
-            self.visual_json["visual"]["visualContainerObjects"]["background"].append( {
-                    "properties": {
-                        "color": {
-                            "solid": {
-                                "color": {
-                                    "expr": {
-                                        "Literal": {
-                                            "Value": pbi_literal(self.background_color)
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "transparency": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "0D"
-                                }
-                            }
-                        }
-                    }
-                })
-
-        if self.background_color_alpha is not None:
-            print(f"visual id: {self.visual_id}\nbackground_color:{self.background_color}\nbackground_color_alpha: {self.background_color_alpha}\n\n")
-            for bg_obj in self.visual_json["visual"]["visualContainerObjects"]["background"]:
-                if "transparency" in bg_obj.get("properties", {}):
-                    bg_obj["properties"]["transparency"]["expr"]["Literal"]["Value"] = f"{background_color_alpha}D"
-
-
-        # add a fill color if the user provided one
-
-        # Define the associated json, only when an argument if provided for fill_color or fill_color_alpha
-        if (self.fill_color is not None) or (self.fill_color_alpha is not None):
-            print(f"visual id: {self.visual_id}\nfill_color: {self.fill_color}\nfill_color_alpha: {self.fill_color_alpha}\n\n")
-            self.visual_json["visual"]["objects"]["fill"] = [
-                        {
-                            "properties": {
-
-
-                            "fillColor": {
-              "solid": {
-                "color": {
-                  "expr": {
-                     "Literal": {
-                                            "Value": "'#3086C3'"
-                                        }
-                  }
-                }
-              }
+                    "background": [object_entry({"show": False})],
+                },
+                "drillFilterOtherVisuals": True,
             },
+        }
 
-                            "transparency": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": "0D"
-                                }
-                            }
-                        }
-                                          },
-          "selector": {
-            "id": "default"
-          }
-                                          }
-                                          ]
+        # Title
+        if self.visual_title is not None:
+            title = {"show": True, "text": self.visual_title}
+            if self.visual_title_font_size is not None:
+                title["fontSize"] = self.visual_title_font_size
+            self.set_object("title", title, container=True)
 
+        # Background colour: Desktop writes "show" and the colour as two entries
+        if self.background_color is not None:
+            background = self.visual_json["visual"]["visualContainerObjects"]["background"]
+            background.append(object_entry({"show": True}))
+            background.append(object_entry({"color": solid_color(self.background_color),
+                                            "transparency": self.background_color_alpha or 0}))
 
-        if self.fill_color is not None:
-
-            # add a fill argument only if fill_color is provided
-            for obj in self.visual_json["visual"]["objects"]["fill"]:
-
-
-                if "fillColor" in obj.get("properties"):
-                    obj["properties"]["fillColor"]["solid"]["color"]["expr"]["Literal"]["Value"] =  pbi_literal(self.fill_color)
-
-
-        if self.fill_color_alpha is not None:
-            for bg_obj in self.visual_json["visual"]["objects"]["fill"]:
-
-                if "transparency" in bg_obj.get("properties", {}):
-                    bg_obj["properties"]["transparency"]["expr"]["Literal"]["Value"] = f"{fill_color_alpha}D"
-
-
+        # Fill colour
+        if self.fill_color is not None or self.fill_color_alpha is not None:
+            self.set_object("fill", {"fillColor": solid_color(self.fill_color or "#3086C3"),
+                                     "transparency": self.fill_color_alpha or 0},
+                            selector=DEFAULT_SELECTOR)
 
         # Border
-        if (self.border_color is not None) or (self.border_width is not None):
-            print(f"visual id:{self.visual_id}\nborder color: {self.border_color}\nborder_width: {self.border_width}")
-            self.visual_json["visual"]["objects"]["outline"] =  [
-                        {
-                            "properties": {
-
-
-                                 "lineColor": {
-                                    "solid": {
-                                        "color": {
-                                            "expr": {
-
-                                                "Literal": {
-                                            "Value": "'#2323ba'"
-                                        }
-
-                                            }
-                                            }
-                                            }
-                                            },
-
-                                "weight": {
-                                    "expr": {
-                                        "Literal": {
-                                            "Value": "1D"
-                                            }
-                                            }
-                                            }
-
-
-                                            },
-
-                                                      "selector": {
-            "id": "default"
-          }
-
-
-                                            }
- ]
-
-
-
-
-
-        # Border width
-        if self.border_width is not None:
-            for obj in self.visual_json["visual"]["objects"]["outline"]:
-
-                # change width from default
-                if "weight" in obj.get("properties", {}):
-                    obj["properties"]["weight"]["expr"]["Literal"]["Value"] = f"{self.border_width}D"
-
-        # border color
-        if self.border_color is not None:
-            for obj in self.visual_json["visual"]["objects"]["outline"]:
-
-                # change width from default
-                if "lineColor" in obj.get("properties", {}):
-                    obj["properties"]["lineColor"]["solid"]["color"]["expr"]["Literal"]["Value"] = pbi_literal(self.border_color)
-
-
-
-
-
-
-
+        if self.border_color is not None or self.border_width is not None:
+            self.set_object("outline", {"lineColor": solid_color(self.border_color or "#2323ba"),
+                                        "weight": self.border_width if self.border_width is not None else 1},
+                            selector=DEFAULT_SELECTOR)
 
         # add the parent group id if the user supplies one
         if self.parent_group_id is not None:
             self.visual_json["parentGroupName"] = self.parent_group_id
+
+    def set_object(self, name, properties, *, selector=None, container=False, append=False):
+        """Set one of the visual's formatting objects.
+
+        Parameters
+        ----------
+        name : str
+            The object's name, for example ``"labels"`` or ``"categoryAxis"``.
+        properties : dict
+            Property names and values. Plain Python values (text, numbers,
+            ``True``/``False``) are written as Power BI literals; values built
+            with the ``powerbpy._pbi_json`` helpers (colours, fields) are used
+            as they are.
+        selector : dict, optional
+            Which part of the visual the entry applies to, for example
+            ``{"id": "default"}`` or a data selector. None applies it to the
+            whole visual.
+        container : bool
+            False (default) for ``visual.objects`` (what the visual draws);
+            True for ``visual.visualContainerObjects`` (the frame around it:
+            title, background, border, header).
+        append : bool
+            False (default) replaces the object with this one entry; True adds
+            the entry to the object's list (for objects with several entries,
+            such as one per data point).
+
+        Returns
+        -------
+        dict
+            The entry that was added, for further changes.
+        """
+        objects = self.visual_json["visual"]["visualContainerObjects" if container else "objects"]
+        entry = object_entry(properties, selector=selector)
+        if append:
+            objects.setdefault(name, []).append(entry)
+        else:
+            objects[name] = [entry]
+        return entry
+
+    def set_query(self, roles, *, sort_definition=None):
+        """Set the fields the visual shows: ``roles`` maps each well (``"Category"``,
+        ``"Y"``, ``"Values"`` ...) to a list of projections (see ``_pbi_json.projection``)."""
+        query = {"queryState": {role: {"projections": projections} for role, projections in roles.items()}}
+        if sort_definition is not None:
+            query["sortDefinition"] = sort_definition
+        self.visual_json["visual"]["query"] = query
+        return query
 
     def _save(self):
         """Create the visual's folder and write visual.json.

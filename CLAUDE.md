@@ -50,6 +50,26 @@ Finishing a fix (from the plan): remove its `xfail` / `tests/known_bugs.py` entr
 The test dashboard is built by `src/test_script_prod.py` (`build_test_dashboard()`),
 into `test_dashboard/`, which is git-ignored.
 
+## Writing visuals
+
+- Build report JSON with `src/powerbpy/_pbi_json.py` (`literal`, `solid_color`,
+  `theme_color`, `column`, `measure`, `aggregation`, `column_projection`,
+  `comparison`, `object_entry`) and `_Visual.set_object()` / `set_query()`.
+  Don't hand-write `{"expr": {"Literal": ...}}` nesting.
+- To check a refactor of the JSON code: dump all scenarios (`tests/scenarios.py`)
+  before and after and compare the parsed JSON. The snapshot tests compare text,
+  so key order changes show up as diffs.
+- `--update-snapshots` on Windows rewrites every snapshot's line endings: restore
+  with `git checkout HEAD -- tests/snapshots` and copy in only the files that
+  really changed (LF endings).
+- Renamed arguments keep the old name working through `_helpers.renamed_argument()`
+  (DeprecationWarning).
+- The template (`src/powerbpy/dashboard_resources/`) was made with Power BI Desktop
+  2.137.952.0 (October 2024; its `PBIDesktopVersion` annotation and CY24SU10 theme
+  say so) and first committed on 2025-02-07. It has been edited by hand since and
+  is tested in CI with Desktop 2.161.851.0 (December 2026). Everything in that
+  folder, `python_resources/` included, is copied into each new dashboard.
+
 ## Power BI Desktop facts (learned by experiment; see CLAUDE_PLAN.md 31-33)
 
 - A `.pbip` has no data. Desktop's data cache is

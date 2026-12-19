@@ -4,7 +4,7 @@
 
 import pytest
 
-BASE = {"visual_id": "chart", "data_source": "colony", "chart_title": "Lost colonies",
+BASE = {"visual_id": "chart", "data_source": "colony", "visual_title": "Lost colonies",
         "x_axis_title": "Year", "y_axis_title": "Colonies", "x_axis_var": "year",
         "y_axis_var": "colony_lost", "y_axis_var_aggregation_type": "Sum",
         "x_position": 0, "y_position": 0, "height": 300, "width": 400}
@@ -48,7 +48,7 @@ def test_sort_and_axis_titles(data_page, visual_json):
     assert visual["objects"]["valueAxis"][0]["properties"]["titleText"]["expr"]["Literal"]["Value"] == "'Colonies'"
 
 
-def test_chart_title(data_page, visual_json):
+def test_visual_title(data_page, visual_json):
     title = visual_json(data_page.add_chart(**BASE))["visual"]["visualContainerObjects"]["title"]
     assert title[0]["properties"]["text"]["expr"]["Literal"]["Value"] == "'Lost colonies'"
 

@@ -1,6 +1,7 @@
 '''Internal helpers for quoting names and text and for validating arguments.'''
 
 import re
+import warnings
 
 _HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?$")
 
@@ -108,3 +109,17 @@ def code_page(encoding):
             f"Supported: {', '.join(sorted(_CODE_PAGES))}"
         )
     return _CODE_PAGES[name]
+
+
+def renamed_argument(old_name, old_value, new_name, new_value, *, new_default=None):
+    """Support an argument's old name: return the value to use and warn if the old name was used.
+
+    ``new_default`` is the new argument's default, so passing only the old
+    name is not mistaken for passing both.
+    """
+    if old_value is None:
+        return new_value
+    if new_value is not None and new_value != new_default:
+        raise TypeError(f"Pass {new_name} or {old_name}, not both ({old_name} is its old name)")
+    warnings.warn(f"{old_name} is deprecated; use {new_name}", DeprecationWarning, stacklevel=3)
+    return old_value

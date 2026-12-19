@@ -4,7 +4,18 @@ import json
 import os
 import uuid
 
-from powerbpy._helpers import check_colors, dax_column, pbi_literal
+from powerbpy._helpers import check_colors, dax_column
+from powerbpy._pbi_json import (
+    EQUAL,
+    GREATER_THAN_OR_EQUAL,
+    LESS_THAN,
+    aggregation,
+    column_projection,
+    comparison,
+    literal,
+    literal_value,
+    measure,
+)
 from powerbpy.visual import _Visual
 
 
@@ -98,14 +109,13 @@ class _ShapeMap(_Visual):
         z_position: int
             The z index for the visual. (Larger number means more to the front, smaller number means more to the back). Defaults to 6000
         tab_order: int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correpond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions)
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
 
         Notes
         -----
         This function creates a new cloropleth map on a page.
         '''
 
-        #self.dashboard = dashboard
         self.page = page
         self.x_position = x_position
 
@@ -174,11 +184,7 @@ class _ShapeMap(_Visual):
             self._add_bin_measures(dataset_name = data_source,
                                     color_var = color_var,
                                     percentile_bin_breaks = percentile_bin_breaks,
-                                    #color_palette = color_palette,
-                                    #filtering_var = filtering_var,
-                                    location_var = location_var
-                                    #data_filtering_condition = {"metric":"adj_rate"}
-                                    )
+                                    location_var = location_var)
 
 
             # shift x position to the right the width of the slicer
@@ -191,272 +197,58 @@ class _ShapeMap(_Visual):
         # Update the visual type
         self.visual_json["visual"]["visualType"] = "shapeMap"
 
-        ## query -----
-        self.visual_json["visual"]["query"] = {
-                "queryState": {
-                    "Category": {
-                        "projections": [
-                            {
-                                "field": {
-                                    "Column": {
-                                        "Expression": {
-                                            "SourceRef": {
-                                                "Entity": data_source
-                                            }
-                                        },
-                                        "Property": location_var
-                                    }
-                                },
-                                "queryRef": f"{data_source}.{location_var}",
-                                "nativeQueryRef": location_var
-                            }
-                        ]
-                    }
-                },
-                "sortDefinition": {
-                    "isDefaultSort": True
-                }
-            }
+        # The location column joins the data to the shapes in the shape file
+        self.set_query({"Category": [column_projection(data_source, location_var)]},
+                       sort_definition={"isDefaultSort": True})
 
-        ## objects
-        self.visual_json["visual"]["objects"]["dataPoint"] = [
-                    {
-                        "properties": {
-                            "fillRule": {
-                                "linearGradient2": {
-                                    "min": {
-                                        "color": {
-                                            "expr": {
-                                                "Literal": {
-                                                    "Value": "'minColor'"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "max": {
-                                        "color": {
-                                            "expr": {
-                                                "Literal": {
-                                                    "Value": "'maxColor'"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "nullColoringStrategy": {
-                                        "strategy": {
-                                            "expr": {
-                                                "Literal": {
-                                                    "Value": "'asZero'"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                ]
+        # Desktop's default gradient fill; the colour rules below are appended after it
+        self.set_object("dataPoint", {"fillRule": {"linearGradient2": {
+            "min": {"color": literal("minColor")},
+            "max": {"color": literal("maxColor")},
+            "nullColoringStrategy": {"strategy": literal("asZero")},
+        }}})
 
-        self.visual_json["visual"]["objects"]["shape"] = [
-                    {
-                        "properties": {
-                            "map": {
-                                "geoJson": {
-                                    "type": {
-                                        "expr": {
-                                            "Literal": {
-                                                "Value": "'packaged'"
-                                            }
-                                        }
-                                    },
-                                    "name": {
-                                        "expr": {
-                                            "Literal": {
-                                                "Value": pbi_literal(shape_name)
-                                            }
-                                        }
-                                    },
-                                    "content": {
-                                        "expr": {
-                                            "ResourcePackageItem": {
-                                                "PackageName": "RegisteredResources",
-                                                "PackageType": 1,
-                                                "ItemName": shape_name
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            "projectionEnum": {
-                                "expr": {
-                                    "Literal": {
-                                        "Value": "'orthographic'"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                ]
+        # The shape file, packaged with the report as a registered resource
+        self.set_object("shape", {
+            "map": {"geoJson": {
+                "type": literal("packaged"),
+                "name": literal(shape_name),
+                "content": {"expr": {"ResourcePackageItem": {"PackageName": "RegisteredResources",
+                                                             "PackageType": 1,
+                                                             "ItemName": shape_name}}},
+            }},
+            "projectionEnum": "orthographic",
+        })
 
         # Add color bins ----------------------------------------------------------
-        # create a color scheme json object
-        color_scheme = {
-                        "properties": {
-                            "fill": {
-                                "solid": {
-                                    "color": {
-                                        "expr": {
-                                            "Conditional": {
-                                                "Cases": []
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "selector": {
-                            "data": [
-                                {
-                                    "dataViewWildcard": {
-                                        "matchingOption": 1
-                                    }
-                                }
-                            ]
-                        }
-                    }
-
+        # One conditional case per bin: "if the value is in this bin, use this colour"
+        cases = []
         if static_bin_breaks is not None:
-            # add each individual color rule
-            # loop through the color_palette and static_bin_breaks to create separate dictionaries for each color bin
+            # bin i: break[i] <= sum of color_var < break[i + 1]
+            total = aggregation(data_source, color_var, "Sum")
             for i, color in enumerate(color_palette):
-                color_scheme["properties"]["fill"]["solid"]["color"]["expr"]["Conditional"]["Cases"].append(
-
-                    {
-                        "Condition": {
-                            "And": {
-                                "Left": {
-                                    "Comparison": {
-                                        "ComparisonKind": 2,
-                                        "Left": {
-                                            "Aggregation": {
-                                                "Expression": {
-                                                    "Column": {
-                                            "Expression": {
-                                                "SourceRef": {
-                                                    "Entity": data_source
-                                                }
-                                            },
-                                            "Property": color_var
-                                        }
-                                    },
-                                    "Function": 0
-                                }
-                            },
-                            "Right": {
-                                "Literal": {
-                                    "Value": f"{static_bin_breaks[i]}D"
-                                }
-                            }
-                        }
-                    },
-                    "Right": {
-                        "Comparison": {
-                            "ComparisonKind": 3,
-                            "Left": {
-                                "Aggregation": {
-                                    "Expression": {
-                                        "Column": {
-                                            "Expression": {
-                                                "SourceRef": {
-                                                    "Entity": data_source
-                                                }
-                                            },
-                                            "Property": color_var
-                                        }
-                                    },
-                                    "Function": 0
-                                }
-                            },
-                            "Right": {
-                                "Literal": {
-                                    "Value": f"{static_bin_breaks[i + 1]}D"
-                                }
-                            }
-                        }
-                    }
-                    }
-                    },
-                    "Value": {
-                        "Literal": {
-                            "Value": pbi_literal(color)
-                            }}
+                cases.append({
+                    "Condition": {"And": {
+                        "Left": comparison(GREATER_THAN_OR_EQUAL, total, literal_value(static_bin_breaks[i])),
+                        "Right": comparison(LESS_THAN, total, literal_value(static_bin_breaks[i + 1])),
+                    }},
+                    "Value": literal_value(color),
                 })
 
-        # Else condition: They provided prcentile bins
         if percentile_bin_breaks is not None:
-            # add each individual color rule
-            # loop through the color_palette and static_bin_breaks to create separate dictionaries for each color bin
+            # bin i: the Bin Assignment Measure (written by _add_bin_measures) equals i;
+            # 0 means the location has no data and is drawn grey
+            bin_assignment = measure(data_source, "Bin Assignment Measure")
             for i, color in enumerate(color_palette):
-                color_scheme["properties"]["fill"]["solid"]["color"]["expr"]["Conditional"]["Cases"].append(
-                    {
-                                        "Condition": {
-                                            "Comparison": {
-                                                "ComparisonKind": 0,
-                                                "Left": {
-                                                    "Measure": {
-                                                        "Expression": {
-                                                            "SourceRef": {
-                                                                "Entity": data_source
-                                                            }
-                                                        },
-                                                        "Property": "Bin Assignment Measure"
-                                                    }
-                                                },
-                                                "Right": {
-                                                    "Literal": {
-                                                        "Value": f"{i +1}D"
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        "Value": {
-                                            "Literal": {
-                                                "Value": pbi_literal(color)
-                                            }
-                                        }
-                                    },)
+                cases.append({"Condition": comparison(EQUAL, bin_assignment, literal_value(i + 1)),
+                              "Value": literal_value(color)})
+            cases.append({"Condition": comparison(EQUAL, bin_assignment, literal_value(0)),
+                          "Value": literal_value("#808080")})
 
-
-            # Add in the missing data color and condition
-            color_scheme["properties"]["fill"]["solid"]["color"]["expr"]["Conditional"]["Cases"].append(    {
-                                        "Condition": {
-                                            "Comparison": {
-                                                "ComparisonKind": 0,
-                                                "Left": {
-                                                    "Measure": {
-                                                        "Expression": {
-                                                            "SourceRef": {
-                                                                "Entity": data_source
-                                                            }
-                                                        },
-                                                        "Property": "Bin Assignment Measure"
-                                                    }
-                                                },
-                                                "Right": {
-                                                    "Literal": {
-                                                        "Value": "0D"
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        "Value": {
-                                            "Literal": {
-                                                "Value": "'#808080'"
-                                            }
-                                        }
-                                    } )
-
-        self.visual_json["visual"]["objects"]["dataPoint"].append(color_scheme)
+        self.set_object("dataPoint",
+                        {"fill": {"solid": {"color": {"expr": {"Conditional": {"Cases": cases}}}}}},
+                        selector={"data": [{"dataViewWildcard": {"matchingOption": 1}}]},
+                        append=True)
 
         # add a slicer ----------------------------------------------------------
         if percentile_bin_breaks is not None:
@@ -495,7 +287,6 @@ class _ShapeMap(_Visual):
 
             os.makedirs(legend_box_folder)
 
-            #legend_box_uuid = str(uuid.uuid4())
 
             legend_box_json = {
                 "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.3.0/schema.json",
@@ -543,10 +334,7 @@ class _ShapeMap(_Visual):
                                         font_size=12,
                                         font_color="#ffffff" ,
                                         background_color = color_palette[i],
-                                        #parent_group_id = None
-                                        parent_group_id = f"{visual_id}_legend_box"
-                                        # parent_group_id = legend_box_uuid
-                                        )
+                                        parent_group_id = f"{visual_id}_legend_box")
 
                 # Add card legends for non-static maps
                 if percentile_bin_breaks is not None:

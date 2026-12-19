@@ -23,7 +23,7 @@ def project(dashboard, examples_data):
     page1 = dashboard.new_page("One")
     dashboard.new_page("Two")
     page1.add_chart(visual_id="chart", chart_type="columnChart", data_source="colony",
-                    chart_title="t", x_axis_title="x", y_axis_title="y", x_axis_var="year",
+                    visual_title="t", x_axis_title="x", y_axis_title="y", x_axis_var="year",
                     y_axis_var="colony_lost", y_axis_var_aggregation_type="Sum",
                     x_position=0, y_position=0, height=100, width=100)
     page1.add_button(label="Go", visual_id="go", height=40, width=100, x_position=0,

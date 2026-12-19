@@ -5,22 +5,13 @@
 
 
 
-from powerbpy._helpers import pbi_literal
+from powerbpy._pbi_json import (
+    AGGREGATION_FUNCTIONS,
+    aggregation,
+    column_projection,
+    projection,
+)
 from powerbpy.visual import _Visual
-
-# Power BI's QueryAggregateFunction values
-AGGREGATION_FUNCTIONS = {
-    "Sum": 0,
-    "Avg": 1,
-    "Average": 1,
-    "Count": 2,
-    "Min": 3,
-    "Max": 4,
-    "CountNonNull": 5,
-    "Median": 6,
-    "StandardDeviation": 7,
-    "Variance": 8,
-}
 
 
 class _Chart(_Visual):
@@ -85,7 +76,7 @@ class _Chart(_Visual):
         width: int
             Width of chart on the page
         tab_order: int
-            The order which the screen reader reads different elements on the page. Defaults to -1001 for now. (I need to do more to figure out what the numbers correpond to. It should also be possible to create a function to automatically order this left to right top to bottom by looping through all the visuals on a page and comparing their x and y positions)
+            Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         z_position: int
             The z index for the visual. (Larger number means more to the front, smaller number means more to the back). Defaults to 6000
         '''
@@ -97,7 +88,6 @@ class _Chart(_Visual):
                 f"y_axis_var_aggregation_type must be one of {sorted(AGGREGATION_FUNCTIONS)}, "
                 f"not {y_axis_var_aggregation_type!r}"
             )
-        aggregation_function = AGGREGATION_FUNCTIONS[y_axis_var_aggregation_type]
 
         super().__init__(page=page,
                   visual_id=visual_id,
@@ -116,107 +106,19 @@ class _Chart(_Visual):
         # Update the visual type
         self.visual_json["visual"]["visualType"] = chart_type
 
-        # add chart specific sections to the json ------------------------------------------------
+        # Fields: the x axis column, and the aggregated y axis column, sorted largest first
+        y_field = aggregation(data_source, y_axis_var, y_axis_var_aggregation_type)
+        self.set_query(
+            {"Category": [column_projection(data_source, x_axis_var, active=True)],
+             "Y": [projection(y_field,
+                              f"{y_axis_var_aggregation_type}({data_source}.{y_axis_var})",
+                              f"{y_axis_var_aggregation_type} of {y_axis_var}")]},
+            sort_definition={"sort": [{"field": y_field, "direction": "Descending"}],
+                             "isDefaultSort": True})
 
-        ## query -----
-        self.visual_json["visual"]["query"] =  {
-            "queryState": {
-                "Category": {
-                    "projections": [
-                        {
-                            "field": {
-                                "Column": {
-                                    "Expression": {
-                                        "SourceRef": {
-                                            "Entity": data_source
-                                        }
-                                    },
-                                    "Property": x_axis_var
-                                }
-                            },
-                            "queryRef": f"{data_source}.{x_axis_var}",
-                            "nativeQueryRef": x_axis_var,
-                            "active": True
-                        }
-                    ]
-                },
-                "Y": {
-                    "projections": [
-                        {
-                            "field": {
-                                "Aggregation": {
-                                    "Expression": {
-                                        "Column": {
-                                            "Expression": {
-                                                "SourceRef": {
-                                                    "Entity": data_source
-                                                }
-                                            },
-                                            "Property": y_axis_var
-                                        }
-                                    },
-                                    "Function": aggregation_function
-                                }
-                            },
-                            "queryRef": f"{y_axis_var_aggregation_type}({data_source}.{y_axis_var})",
-                            "nativeQueryRef": f"{y_axis_var_aggregation_type} of {y_axis_var}"
-                        }
-                    ]
-                }
-            },
-            "sortDefinition": {
-                "sort": [
-                    {
-                        "field": {
-                            "Aggregation": {
-                                "Expression": {
-                                    "Column": {
-                                        "Expression": {
-                                            "SourceRef": {
-                                                "Entity": data_source
-                                            }
-                                        },
-                                        "Property": y_axis_var
-                                    }
-                                },
-                                "Function": aggregation_function
-                            }
-                        },
-                        "direction": "Descending"
-                    }
-                ],
-                "isDefaultSort": True
-            }
-        }
-
-        ## objects
-        self.visual_json["visual"]["objects"]["categoryAxis"] = [
-                {
-                    "properties": {
-                        "titleText": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": pbi_literal(x_axis_title)
-                                }
-                            }
-                        }
-                    }
-                }
-        ]
-
-        self.visual_json["visual"]["objects"]["valueAxis"] = [
-                {
-                    "properties": {
-                        "titleText": {
-                            "expr": {
-                                "Literal": {
-                                    "Value": pbi_literal(y_axis_title)
-                                }
-                            }
-                        }
-                    }
-                }
-        ]
+        # Axis titles
+        self.set_object("categoryAxis", {"titleText": x_axis_title})
+        self.set_object("valueAxis", {"titleText": y_axis_title})
 
         # Write out the new json
         self._save()

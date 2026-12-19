@@ -1,18 +1,18 @@
 ---
 title: "WOW Power BI 2025 week 13 demonstration"
 date: 2025-12-11
-description: Let's add a table and a sanky chart to a dashboard.
-image: "https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/sanky_screenshot.png"
+description: Let's add a table and a sankey chart to a dashboard.
+image: "https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/sankey_screenshot.png"
 ---
 
-# Sanky Chart and Table      
-I used the PowerBpy python module to recreate an <a href="https://workout-wednesday.com/pbi-2025-w13/">sanky chart and table</a> dashboard from the <a href="https://workout-wednesday.com/">Workout Wednesday</a> challenge. Here's a screenshot of the original dashboard (top) and the dashboard I recreated using Power Bpy (bottom).        
+# Sankey Chart and Table      
+I used the PowerBpy python module to recreate an <a href="https://workout-wednesday.com/pbi-2025-w13/">sankey chart and table</a> dashboard from the <a href="https://workout-wednesday.com/">Workout Wednesday</a> challenge. Here's a screenshot of the original dashboard (top) and the dashboard I recreated using Power Bpy (bottom).        
     
 (It appears that the data has changed since the original author created his dashboard, so my version and his look a bit different because the data is a bit different).      
     
 The rest of the blog will describe key parts of the code I used to make the dashboard. The full code is available [here](https://github.com/Russell-Shean/powerbpy-demos/tree/main/WOW/2025/13).      
-<img id="my-sanky-img" class="img-fluid" src="https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/WOW_sanky.png" style="margin-bottom:10px">      
-![wow sanky](https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/sanky_screenshot.png)
+<img id="my-sankey-img" class="img-fluid" src="https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/WOW_sankey.png" style="margin-bottom:10px">      
+![wow sankey](https://github.com/Russell-Shean/powerbpy/raw/main/docs/assets/images/sankey_screenshot.png)
   
 ## Assumptions
 This example assumes that you already have python installed and that you know how to install python modules such as pandas. If you don't, please refer to basic setup [instructions](https://www.russellshean.com/powerbpy/basic_setup.html) section of this website or find one of the many great resources online that explains how to install python packages.  
@@ -215,7 +215,7 @@ Now that we've obtained and prepped the data, we can create the dashboard! The s
    - Create a new dashboard
    - Add the dataset we downloaded and processed to the dashboard
    - Add a new page to the dashboard      
-   - Add a sanky chart to the new page
+   - Add a sankey chart to the new page
    - Add a table to the new page
 
 For more details about creating dashboards, see the [test dashboard](https://www.russellshean.com/powerbpy/example_dashboards/Test%20Dashboard/Testing%20Dashboard.html) tutorial or the package's [methods documentation](https://www.russellshean.com/powerbpy/reference/).    
@@ -230,7 +230,7 @@ import os
 from powerbpy import Dashboard
 
 # Define the path to the dashboard
-dashboard_path = os.path.join(os.getcwd(), "sanky_demo")
+dashboard_path = os.path.join(os.getcwd(), "sankey_demo")
 
 
 # Create a new blank dashboard
@@ -240,7 +240,7 @@ my_dashboard = Dashboard.create(dashboard_path)
 my_dashboard.add_local_csv(data_path = "data/final_dataset.csv" )
 
 # Add a new page to the dashboard
-page1 = my_dashboard.new_page(page_name="A demonstration sanky chart")
+page1 = my_dashboard.new_page(page_name="A demonstration sankey chart")
 
 
 # add a table
@@ -259,9 +259,9 @@ page1.add_table(visual_id = "sales_table",
               table_title = "Store Sales Details")
 
 
-page1.add_sanky_chart(visual_id = "sales_sanky",
+page1.add_sankey_chart(visual_id = "sales_sankey",
               data_source = "final_dataset",
-              chart_title="Store Starting and Ending Size",
+              visual_title="Store Starting and Ending Size",
               starting_var="Starting Size",
               starting_var_values=["Large", "Medium", "Small"],
               ending_var="Ending Size",

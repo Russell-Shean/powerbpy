@@ -88,7 +88,7 @@ What Claude plans to do in this repo. Items are ticked as they are done. `[-]` m
   - `m_string(text)` returns `"..."` with `"` doubled.
 - Replace every hand-written `f"'{...}'"` literal in `visual.py`, `button.py`,
   `chart.py`, `card.py`, `slicer.py`, `table.py`, `shape.py`,
-  `sanky_chart.py`, `shape_map.py` and `background_image.py` with
+  `sankey_chart.py`, `shape_map.py` and `background_image.py` with
   `pbi_literal()`.
 - Use `tmdl_name()` for column names in TMDL.
 
@@ -606,6 +606,113 @@ started.
 
 
 ---
+
+## Part 5: Code review follow-ups (2026-12-19)
+
+- [ ] **35. Sankey node order can't be set.** `add_sankey_chart()`'s
+  `starting_var_values` / `ending_var_values` only choose link colours (one
+  `links` entry per pair). Page 3 draws the left nodes as Medium, Large, Small
+  although `["Large", "Medium", "Small"]` was passed. Why, from the visual's
+  source (github.com/microsoft/powerbi-visuals-sankey, `src/sankeyDiagram.ts`,
+  `capabilities.json`):
+  - No object or property sets node order. Its data is sorted implicitly by
+    Weight, and nodes are stacked in each column in the order the visual builds
+    them.
+  - `sortColumns()` (by name or weight) exists in the source but is not called.
+  - The only control is `nodeComplexSettings.nodePositions`: a JSON string,
+    `[{"name", "x", "y", "columnIndex"}]` in pixels, plus `viewportSize`, which
+    the visual saves when someone drags a node. It is used only when it lists
+    every node by its exact internal name (nodes on both sides with the same
+    value get a `_SK_SELFLINK` suffix); otherwise the visual resets it.
+  Options, none tried yet:
+  - (a) Write `nodePositions` from Python. Node heights depend on the data, so
+    positions would have to be computed from row counts read at build time, and
+    they go stale when the data changes.
+  - (b) Add a `sortDefinition` on Source/Destination and check in Desktop
+    whether the visual keeps that order (alphabetical only, unless a sort-by
+    column is added).
+  - (c) Document it as a limitation (done in the docstring).
+- [x] **36. Sankey JSON bugs (found in review, fixed).** `cyclesLinks` was
+  assigned twice: the second assignment dropped `drawCycles` and
+  `selfLinksWeight` and put `nodesWidth` there, but `nodesWidth` belongs to
+  `nodes`. Default link colours were grouped by the wrong side whenever the two
+  value lists had different lengths. Rendering is unchanged: the values are the
+  visual's defaults (Duplicate, false, 10).
+- [x] **37. Shared JSON builders.** `src/powerbpy/_pbi_json.py` (literal,
+  solid/theme colour, column/measure/aggregation, projection, comparison,
+  object_entry) plus `_Visual.set_object()` and `set_query()`. Every visual
+  uses them. Checked by building all 31 scenarios before and after the
+  refactor: the parsed JSON is identical except for the Sankey fixes in 36.
+- [x] **38. Naming and clean-up.**
+  - Renamed sanky to Sankey everywhere: module, class, `add_sankey_chart()`,
+    the docs page folder and images. `add_sanky_chart()` stays as a deprecated
+    alias.
+  - `add_chart` / `add_sankey_chart` take `visual_title`
+    (+ `visual_title_font_size`). `chart_title` / `chart_title_font_size` still
+    work, with a DeprecationWarning. `table_title` and `map_title` are not
+    renamed yet.
+  - `tab_order` is documented from Microsoft's schema description and Desktop's
+    Selection pane.
+  - Removed the debug prints in `_Visual` and the "SAS url" print, and the
+    commented-out type checks and arguments.
+  - Template provenance: `PBIDesktopVersion = 2.137.952.0 (24.10)` matches when
+    it was made (October 2024 build, CY24SU10 theme, first committed
+    2025-02-07), so it was kept; recorded in CLAUDE.md.
+- [ ] **39. One visualContainer schema version (decision needed).** Visuals
+  write 1.3.0 (most), 2.3.0 (table, Sankey) or 2.4.0 (shape). In an experiment,
+  every visual from the 31 scenarios validates against 2.4.0 unchanged.
+  Microsoft's changelogs show 1.3.0 to 2.4.0 as additive (new formatting
+  options; 2.0.0 only changed advanced slicer IDs, which powerbpy doesn't use).
+  The cost is the minimum Desktop version: Desktop builds older than a file's
+  schema refuse it ("Can't resolve schema"). Today a dashboard with only text
+  boxes and charts opens in October 2024 Desktop; 2.4.0 needs November 2025 or
+  later. Desktop 2.159+ writes 2.14.0, which Microsoft hasn't published, so
+  validators can't fetch it. Proposal: 2.4.0 everywhere, kept as one constant
+  in `_Visual`, with the vendored test schemas updated to match.
+- [ ] **40. Dashboard.load() reads nothing from disk (decision needed).**
+  Options: see the summary of 2026-12-19 (lazy page/visual index; full object
+  model; raw JSON wrappers).
+- [ ] **41. Generated docs in the repo (decision needed).** `docs/docs/` (36
+  files) is an old local render output: already in `.gitignore`, but committed
+  before that. The site is built in CI (quartodoc, then `quarto publish
+  gh-pages`) and served from the `gh-pages` branch. `docs/reference/*.qmd`,
+  `docs/_sidebar.yml`, `docs/objects.json` and `docs/index.qmd` are also
+  generated in CI but committed. The workflow also publishes from pull
+  requests and `dev-*` branches.
+
+### Deferred: tooling to turn dashboard diffs into functions (no AI in the loop)
+
+Goal: record a feature once or twice in Desktop and have tools produce the
+powerbpy function, its tests and its docs.
+1. **Normalising diff** (`pbip-diff`): compare two .pbip folders structurally.
+   Ignore GUIDs, lineage tags, positions, key order and Desktop's TMDL style
+   (unquoted names, compatibilityLevel 1606). Print a per-visual change list.
+   It could also be a git diff driver (`.gitattributes diff=pbir`).
+2. **Template learning from 2+ examples**: record the same feature with
+   different inputs. Values that stay the same are the template; values that
+   differ become parameters, typed by their literal kind (colour, `12D` number,
+   `'text'`, column reference).
+3. **Declarative specs + generator**: one YAML/JSON spec per feature (template,
+   parameter to JSON path, type, default, check, docstring). It generates the
+   `add_*` method on top of `_pbi_json`/`set_object`, its unit tests and
+   snapshots. Step 2 writes the spec; a person edits names and wording.
+4. **Schema and theme driven catalog**: Microsoft's PBIR schemas
+   (`tests/schemas`) and the template theme's `visualStyles` (35 visual types)
+   list every object and property. Use them for typed builders and to check
+   that specs only use real properties.
+5. **Dashboard to code exporter** with an `add_raw_visual(json)` fallback:
+   needs a real `Dashboard.load()` (item 40). The fallbacks are a ranked list
+   of what to generate next.
+6. **Corpus mining**: count visual types and properties in public PBIP repos
+   and Microsoft samples (licences permitting) to set priorities and get more
+   examples.
+7. **Automatic checks per generated function**: build, then compare with the
+   recorded Desktop example (no difference after normalising), schema check,
+   Desktop CI render with expected text and a baseline screenshot.
+8. **Scripted recording**: a command creates a baseline project, opens Desktop,
+   waits for one change and a save, and stores `examples/<feature>/{before,after,after2}`.
+Suggested order: 1 with the generic property layer (37, done), then 8 + 2, then
+3 checked by 4 and verified by 7, and 5 once 40 is done.
 
 ## Part 4: The committed `test_dashboard/` sample
 

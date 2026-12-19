@@ -108,7 +108,7 @@ def make_chart_builder(chart_type, aggregation="Sum"):
     def build(project, data):
         page = _with_csv(project, data, COLONY).new_page("Chart")
         page.add_chart(visual_id="chart", chart_type=chart_type, data_source="colony",
-                       chart_title="Colonies", x_axis_title="Year", y_axis_title="Lost",
+                       visual_title="Colonies", x_axis_title="Year", y_axis_title="Lost",
                        x_axis_var="year", y_axis_var="colony_lost",
                        y_axis_var_aggregation_type=aggregation,
                        x_position=10, y_position=10, height=400, width=600)
@@ -183,8 +183,8 @@ def build_card_on_map_measure(project, data):
 def make_sankey_builder(link_colors):
     def build(project, data):
         page = _with_csv(project, data, SALES).new_page("Sankey")
-        page.add_sanky_chart(visual_id="sankey", data_source="sales_final_dataset",
-                             chart_title="Sizes", starting_var="Starting Size",
+        page.add_sankey_chart(visual_id="sankey", data_source="sales_final_dataset",
+                             visual_title="Sizes", starting_var="Starting Size",
                              starting_var_values=["Large", "Medium", "Small"],
                              ending_var="Ending Size", ending_var_values=["Large", "Small"],
                              values_from_var="Name", link_colors=link_colors,

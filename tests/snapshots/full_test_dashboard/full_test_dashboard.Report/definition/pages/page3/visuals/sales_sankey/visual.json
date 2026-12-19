@@ -1,6 +1,6 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.3.0/schema.json",
-  "name": "sales_sanky",
+  "name": "sales_sankey",
   "position": {
     "x": 0,
     "y": 0,
@@ -32,8 +32,9 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#CF3517'"
+                    "ThemeDataColor": {
+                      "ColorId": 2,
+                      "Percent": 0.4
                     }
                   }
                 }
@@ -95,8 +96,9 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#CF3517'"
+                    "ThemeDataColor": {
+                      "ColorId": 2,
+                      "Percent": 0.4
                     }
                   }
                 }
@@ -158,8 +160,9 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#CF3517'"
+                    "ThemeDataColor": {
+                      "ColorId": 2,
+                      "Percent": 0.4
                     }
                   }
                 }
@@ -221,8 +224,9 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#E3EF3A'"
+                    "ThemeDataColor": {
+                      "ColorId": 3,
+                      "Percent": 0.4
                     }
                   }
                 }
@@ -284,8 +288,9 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#EA138980'"
+                    "ThemeDataColor": {
+                      "ColorId": 3,
+                      "Percent": 0.4
                     }
                   }
                 }
@@ -347,8 +352,9 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#E3EF3A'"
+                    "ThemeDataColor": {
+                      "ColorId": 3,
+                      "Percent": 0.4
                     }
                   }
                 }
@@ -410,8 +416,9 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#26A115'"
+                    "ThemeDataColor": {
+                      "ColorId": 4,
+                      "Percent": 0.4
                     }
                   }
                 }
@@ -473,8 +480,9 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#26A115'"
+                    "ThemeDataColor": {
+                      "ColorId": 4,
+                      "Percent": 0.4
                     }
                   }
                 }
@@ -536,8 +544,9 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#26A115'"
+                    "ThemeDataColor": {
+                      "ColorId": 4,
+                      "Percent": 0.4
                     }
                   }
                 }
@@ -597,10 +606,17 @@
       "cyclesLinks": [
         {
           "properties": {
-            "nodesWidth": {
+            "drawCycles": {
               "expr": {
                 "Literal": {
-                  "Value": "10D"
+                  "Value": "0D"
+                }
+              }
+            },
+            "selfLinksWeight": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
                 }
               }
             }
@@ -626,6 +642,19 @@
             }
           }
         }
+      ],
+      "nodes": [
+        {
+          "properties": {
+            "nodesWidth": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "visualContainerObjects": {
@@ -635,7 +664,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'A sanky chart'"
+                  "Value": "'A Sankey chart'"
                 }
               }
             }
