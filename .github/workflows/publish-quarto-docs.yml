@@ -1,3 +1,7 @@
+# Builds the documentation site. Only pushes to main, published releases and
+# manual runs on main publish it to the live site (the gh-pages branch, served
+# at russellshean.com/powerbpy). Pull requests and dev-* branches only build
+# it, so a broken build shows up without touching the live site.
 name: Build and publish quartodoc site
 
 on:
@@ -10,6 +14,11 @@ on:
   pull_request:
   release:
     types: [published]
+
+# One publish at a time, so two runs can't push to gh-pages at once.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
    build-docs:
@@ -65,8 +74,13 @@ jobs:
           python ./.github/scripts/convert_ref_index_qmd.py
 
 
-          # publish the webpage to github pages
-          quarto publish gh-pages ./docs --no-browser --no-prompt
+      - name: Render only (pull requests and dev branches)
+        if: ${{ !(github.event_name == 'release' || github.ref == 'refs/heads/main') }}
+        run: quarto render ./docs
+
+      - name: Publish to the live site (main and releases)
+        if: ${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
+        run: quarto publish gh-pages ./docs --no-browser --no-prompt
 
  
    

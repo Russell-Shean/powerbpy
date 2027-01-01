@@ -669,16 +669,52 @@ started.
   later. Desktop 2.159+ writes 2.14.0, which Microsoft hasn't published, so
   validators can't fetch it. Proposal: 2.4.0 everywhere, kept as one constant
   in `_Visual`, with the vendored test schemas updated to match.
-- [ ] **40. Dashboard.load() reads nothing from disk (decision needed).**
-  Options: see the summary of 2026-12-19 (lazy page/visual index; full object
-  model; raw JSON wrappers).
-- [ ] **41. Generated docs in the repo (decision needed).** `docs/docs/` (36
+- [ ] **40. Dashboard.load() reads nothing from disk. On hold (2027-01-01: leave
+  it as it is for now).**
+  Findings:
+  - `Dashboard.load(path)` only checks that the `.Report` folder, the
+    `.SemanticModel` folder and the `.pbip` file exist. `pages`, `datasets`
+    and every page's `visuals` stay empty.
+  - `load_page(page_id)` returns a `_Page` you can add visuals to, but it
+    knows nothing about the visuals already on the page.
+  - So a loaded dashboard can be added to, but not inspected or changed: there
+    is no way to list its visuals, move one, change a title or remove one.
+    `list_pages()` reads `pages.json`, but `dashboard.pages` doesn't reflect it.
+  - Visuals made in Power BI Desktop contain properties powerbpy doesn't model,
+    so whatever reads them must keep unknown JSON intact.
+  - The new JSON layer (`_pbi_json`, `_Visual.set_object()`, item 37) already
+    gives a way to edit a visual's JSON once it is loaded.
+
+  | Option | How it works | Pros | Cons |
+  |---|---|---|---|
+  | A. Page index | `load()` reads `pages.json` and each `page.json` and fills `dashboard.pages`; each page lists its visuals by id and type | Small; makes `load_page()`, `list_pages()` and `pages` consistent | Still can't change an existing visual |
+  | B. Full object model | Each visual class gets `from_json()` that rebuilds it (title, position, colours, fields), plus `update_*` / `remove_*` methods | Real editing with typed arguments; needed for a dashboard-to-code exporter | Large; every visual must parse back what it writes; Desktop-made visuals have things powerbpy doesn't model |
+  | C. Raw JSON wrapper | Every loaded visual becomes a generic object that holds its JSON and offers `set_object()`, `position`, `remove()`, `save()` | Works for any visual, including Desktop-made ones; reuses the JSON layer | Users deal with raw Power BI property names |
+  | D. A, then C, then B per visual | Page index first; wrap visuals raw; add typed parsing to the most-used visuals over time | Delivers value early; matches the JSON layer | Two ways to touch a visual for a while |
+
+  Recommendation when this is picked up: D.
+- [ ] **41. Generated docs in the repo.** *(2027-01-01: option 1 done: `docs/docs/` is no longer tracked. The workflow publishes only from `main` and releases; pull requests and `dev-*` branches still build the site, without publishing. Staging options are in item 42. The remaining generated files are still committed.)* `docs/docs/` (36
   files) is an old local render output: already in `.gitignore`, but committed
   before that. The site is built in CI (quartodoc, then `quarto publish
   gh-pages`) and served from the `gh-pages` branch. `docs/reference/*.qmd`,
   `docs/_sidebar.yml`, `docs/objects.json` and `docs/index.qmd` are also
   generated in CI but committed. The workflow also publishes from pull
   requests and `dev-*` branches.
+
+- [ ] **42. A staging copy of the docs site (decision needed).** Goal: see how a
+  pull request or `dev-*` push renders without touching the live site.
+  | Option | How | Pros | Cons |
+  |---|---|---|---|
+  | 1. PR previews in a `gh-pages` subfolder | `rossjrw/pr-preview-action` puts each PR's build at `…/powerbpy/pr-preview/pr-N/`, comments the link on the PR, removes it when the PR closes | Reuses the existing gh-pages setup and domain; automatic | Previews are public on the live domain (add `noindex`); PRs from forks can't write to gh-pages; needs care not to clash with `quarto publish` |
+  | 2. Separate staging repository | Publish dev/PR builds with `quarto publish gh-pages` into e.g. `powerbpy-docs-staging` (its own Pages site) | Live site completely untouched; one stable staging URL | A second repo plus a token or deploy key; one shared staging site (last build wins) |
+  | 3. Netlify (or Cloudflare Pages) deploy previews | `quarto publish netlify` or the host's GitHub app builds each PR at its own URL | A URL per PR and per branch, removed automatically; free tier | A third-party account and token secret |
+  | 4. Download the built site as an artifact | Upload `docs/docs` with `actions/upload-artifact`; open it locally (`python -m http.server`) | No hosting or secrets; private | Manual: download and unzip each time |
+  | 5. Local preview only | `quarto preview docs` on your machine | Nothing to set up in CI | Doesn't check the CI build itself |
+  Not possible: GitHub Pages serves one site per repository, so a second
+  "environment" in the same repo can't host previews.
+- [ ] **43. Renaming the Sankey docs page changes its address (GitHub issue #34).**
+  Decide on a Quarto `aliases:` redirect, check what `quarto publish` leaves on
+  gh-pages, and check links after the first publish from main.
 
 ### Deferred: tooling to turn dashboard diffs into functions (no AI in the loop)
 
