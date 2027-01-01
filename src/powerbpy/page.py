@@ -2,6 +2,9 @@
 
 '''
 
+# One add_* method per visual type, each with full docstrings, so this module is long.
+# pylint: disable=too-many-lines
+
 
 import os
 import warnings
@@ -130,7 +133,8 @@ class _Page:
                  parent_group_id = None,
                  alt_text="A chart",
                  visual_title=None,
-                 chart_title=None):
+                 chart_title=None,
+                 series_var=None):
 
         '''Add a bar chart to a page
         Parameters
@@ -172,6 +176,8 @@ class _Page:
             This should be a valid id code for another Power BI visual. If supplied the current visual will be nested inside the parent group.
         z_position : int
             The z index for the visual. (Larger numbers mean more to the front, smaller numbers mean more to the back). Defaults to 6000.
+        series_var : str
+            Optional column name from data_source to put in the chart's Legend well: one line or bar per value of this column.
         '''
 
         from powerbpy.chart import _Chart
@@ -197,10 +203,108 @@ class _Page:
                  parent_group_id=parent_group_id,
                  alt_text=alt_text,
                  background_color=background_color,
-                 background_color_alpha=background_color_alpha)
+                 background_color_alpha=background_color_alpha,
+                 series_var=series_var)
 
         self.visuals.append(chart)
         return chart
+
+    # pylint: disable=too-many-arguments
+    def add_line_chart(self,
+                       *,
+                       visual_id,
+                       data_source,
+                       x_axis_var,
+                       y_axis_var,
+                       x_position,
+                       y_position,
+                       height,
+                       width,
+                       y_axis_var_aggregation_type="Sum",
+                       series_var=None,
+                       visual_title=None,
+                       x_axis_title=None,
+                       y_axis_title=None,
+                       background_color="#FFFFFF",
+                       background_color_alpha=None,
+                       tab_order=-1001,
+                       z_position=6000,
+                       parent_group_id=None,
+                       alt_text="A line chart"):
+
+        '''Add a line chart to a page
+
+        The JSON matches what Power BI Desktop writes for a line chart (recorded
+        with tools/pbipgen, recordings/line_chart): the x axis column in the
+        Category well, the aggregated y axis column in the Y well, optionally a
+        column in the Legend well, sorted by the y value, largest first.
+
+        Parameters
+        ----------
+        visual_id : str
+            A unique id for the chart.
+        data_source : str
+            The name of the dataset to use. You must have already loaded the data to the dashboard.
+        x_axis_var : str
+            Column name from data_source for the x axis.
+        y_axis_var : str
+            Column name from data_source for the y axis.
+        x_position : int
+            The x coordinate of the chart on the page. The origin is the page's top left corner.
+        y_position : int
+            The y coordinate of the chart on the page. The origin is the page's top left corner.
+        height : int
+            The height of the chart on the page.
+        width : int
+            The width of the chart on the page.
+        y_axis_var_aggregation_type : str
+            How to summarize the y axis column. Defaults to "Sum". Options: "Sum", "Avg" (or "Average"), "Count", "Min", "Max", "CountNonNull", "Median", "StandardDeviation", "Variance".
+        series_var : str
+            Optional column name from data_source for the Legend well: one line per value of this column.
+        visual_title : str
+            The title above the chart.
+        x_axis_title : str
+            Text for the x axis. Defaults to x_axis_var.
+        y_axis_title : str
+            Text for the y axis. Defaults to y_axis_var.
+        background_color : str
+            The chart's background color. Defaults to white.
+        background_color_alpha : int
+            Transparency of the background color, from 0 to 100.
+        tab_order : int
+            Where the visual comes in the page's keyboard (Tab) navigation order; lower numbers come first. See add_chart() for details. Defaults to -1001.
+        z_position : int
+            The z index for the visual. Larger numbers are further to the front. Defaults to 6000.
+        parent_group_id : str
+            The id of a group visual to put the chart in.
+        alt_text : str
+            Alternate text for screen readers. Defaults to "A line chart".
+
+        Returns
+        -------
+        The new chart (a _Chart).
+        '''
+
+        return self.add_chart(visual_id=visual_id,
+                              chart_type="lineChart",
+                              data_source=data_source,
+                              x_axis_var=x_axis_var,
+                              y_axis_var=y_axis_var,
+                              y_axis_var_aggregation_type=y_axis_var_aggregation_type,
+                              series_var=series_var,
+                              visual_title=visual_title,
+                              x_axis_title=x_axis_var if x_axis_title is None else x_axis_title,
+                              y_axis_title=y_axis_var if y_axis_title is None else y_axis_title,
+                              x_position=x_position,
+                              y_position=y_position,
+                              height=height,
+                              width=width,
+                              background_color=background_color,
+                              background_color_alpha=background_color_alpha,
+                              tab_order=tab_order,
+                              z_position=z_position,
+                              parent_group_id=parent_group_id,
+                              alt_text=alt_text)
 
     # pylint: disable=too-many-arguments
     def add_text_box(self,

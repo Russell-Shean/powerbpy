@@ -1,0 +1,88 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json": [
+    {
+      "op": "add",
+      "path": "/filterConfig/filters/1/field/Aggregation",
+      "value": {
+        "Expression": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "sales_final_dataset"
+              }
+            },
+            "Property": "Sales First 180 Days"
+          }
+        },
+        "Function": 0
+      }
+    },
+    {
+      "op": "remove",
+      "path": "/filterConfig/filters/1/field/Column"
+    },
+    {
+      "op": "replace",
+      "path": "/filterConfig/filters/1/name",
+      "value": "9c9444209b9d876c3d9d"
+    },
+    {
+      "op": "remove",
+      "path": "/visual/query/queryState/Series"
+    },
+    {
+      "op": "add",
+      "path": "/visual/query/queryState/Y",
+      "value": {
+        "projections": [
+          {
+            "field": {
+              "Aggregation": {
+                "Expression": {
+                  "Column": {
+                    "Expression": {
+                      "SourceRef": {
+                        "Entity": "sales_final_dataset"
+                      }
+                    },
+                    "Property": "Sales First 180 Days"
+                  }
+                },
+                "Function": 0
+              }
+            },
+            "queryRef": "CountNonNull(sales_final_dataset.Sales First 180 Days)",
+            "nativeQueryRef": "Sum of Sales First 180 Days"
+          }
+        ]
+      }
+    },
+    {
+      "op": "add",
+      "path": "/visual/query/sortDefinition",
+      "value": {
+        "sort": [
+          {
+            "field": {
+              "Aggregation": {
+                "Expression": {
+                  "Column": {
+                    "Expression": {
+                      "SourceRef": {
+                        "Entity": "sales_final_dataset"
+                      }
+                    },
+                    "Property": "Sales First 180 Days"
+                  }
+                },
+                "Function": 0
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    }
+  ]
+}

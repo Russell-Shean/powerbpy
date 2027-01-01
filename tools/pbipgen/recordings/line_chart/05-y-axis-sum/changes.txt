@@ -1,0 +1,7 @@
+baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json
+  + /filterConfig/filters/1/field/Aggregation = {"Expression": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Sales First 180 Days"}}, "Function": 0}
+  - /filterConfig/filters/1/field/Column (was {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Sales First 180 Days"})
+  ~ /filterConfig/filters/1/name: "18424de9857037553de0" -> "9c9444209b9d876c3d9d"
+  - /visual/query/queryState/Series (was {"projections": [{"field": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Sales First 180 Days"}}, "nativeQueryRef": "...)
+  + /visual/query/queryState/Y = {"projections": [{"field": {"Aggregation": {"Expression": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Sales First 1...
+  + /visual/query/sortDefinition = {"isDefaultSort": true, "sort": [{"direction": "Descending", "field": {"Aggregation": {"Expression": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_f...

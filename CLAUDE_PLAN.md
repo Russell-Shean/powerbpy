@@ -712,6 +712,16 @@ started.
   | 5. Local preview only | `quarto preview docs` on your machine | Nothing to set up in CI | Doesn't check the CI build itself |
   Not possible: GitHub Pages serves one site per repository, so a second
   "environment" in the same repo can't host previews.
+- [ ] **44. powerbpy makes every numeric column "Don't summarize".**
+  `add_local_csv()` writes `summarizeBy: none` and the annotation
+  `SummarizationSetBy = User` for numeric columns. Desktop's own default for a
+  numeric CSV column is `summarizeBy: sum`. Found while recording the line
+  chart: adding Sales First 180 Days to a chart put it in the Legend well as a
+  plain column instead of summing it in Y. powerbpy's own visuals aren't
+  affected, because they always write the aggregation. Proposal: `sum` for
+  numeric columns and `none` for IDs, years and text, as Desktop does (check
+  what Desktop infers for year-like integers), with an argument to override.
+  It changes the model snapshots.
 - [ ] **43. Renaming the Sankey docs page changes its address (GitHub issue #34).**
   Decide on a Quarto `aliases:` redirect, check what `quarto publish` leaves on
   gh-pages, and check links after the first publish from main.
@@ -841,6 +851,57 @@ the powerbpy code and tests, with no AI in the loop.
 - [ ] **Phase 5: features**: line chart, then legend / data labels / axes
   setters; then move the existing visuals over; then page-level and model
   features.
+
+### Feature 1: line chart (branch `line-chart`, recordings/line_chart)
+
+Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
+| Step | What | Result |
+|---|---|---|
+| 00-baseline | powerbpy baseline, data cached (`--refresh`) | |
+| 01-noop | automatic no-op save | 12 noise changes learned |
+| 02-noop | automatic no-op save | 0 changes: Desktop's output is stable after one save |
+| 03-add-line-chart | line chart with Name on the axis | one new visual.json; the sales column went to **Series** (Legend), not Y (see 44) |
+| 04-noop | automatic no-op save | 0 changes |
+| 05-y-axis-sum | column moved to Y, set to Sum | Y projection with `Aggregation` Function 0, default sort descending by Y, the field's filter becomes an aggregation filter |
+
+Findings:
+- powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
+  query as Desktop: Category, Y, the aggregation and the default sort are
+  identical (`tests/unit/test_line_chart.py` replays the committed patches and
+  compares).
+- Desktop kept `queryRef: "CountNonNull(...)"` after the field was changed to
+  Sum (left over from how it was first added); powerbpy's `"Sum(...)"` is the
+  consistent form.
+- Desktop also writes `filterConfig` with one filter per field (Categorical
+  for columns, Advanced for aggregates) and random 20-hex names. powerbpy
+  doesn't write these; the visual works without them. They'd be needed once
+  powerbpy supports visual-level filters.
+- Desktop writes visualContainer schema **2.16.0** (newer than anything
+  published; see 39).
+
+Done (2027-01-01):
+- [x] `page.add_line_chart()`: a thin wrapper over `add_chart("lineChart")`
+  with Sum as the default, axis titles defaulting to the column names, and
+  `series_var` for the Legend well.
+- [x] `series_var` on `add_chart()` (the JSON shape is from step 03).
+- [x] `tools.pbipgen.diff.apply_patch()`, so tests can rebuild Desktop's JSON
+  from committed recordings (the first round-trip check of Phase 4).
+
+Next recordings (one change per step; two values each, so Phase 2 can tell
+parameters from constants):
+1. `legend-field`: Starting Size in the Legend well (confirms `series_var`
+   with a real category).
+2. `legend-position-top`, then `legend-position-bottom`.
+3. `markers-on`, then `marker-size-5` / `marker-size-8` (Format > Markers).
+4. `data-labels-on`, then `data-labels-color`.
+5. `line-width-1` / `line-width-5` and `line-style-dashed` (Format > Lines).
+6. `secondary-y`: Sales Last 180 Days on the secondary Y axis
+   (`lineChart` vs `lineClusteredColumnComboChart`?).
+7. `x-axis-title-off`, `y-axis-range-0-5000`.
+From these: the shared setters (`set_legend`, `set_markers`,
+`set_data_labels`, `set_lines`), written by hand on `_Visual`/`_Chart` with
+`_pbi_json` until the Phase 3 generator can write them; `add_line_chart()`
+then gains matching arguments.
 
 ## Part 4: The committed `test_dashboard/` sample
 

@@ -18,6 +18,46 @@
       "learned_patterns": 12,
       "changes": 0,
       "noise": 12
+    },
+    {
+      "number": 2,
+      "folder": "02-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-01T23:06:51",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 3,
+      "folder": "03-add-line-chart",
+      "kind": "change",
+      "note": "Line chart: sales_final_dataset Name on X axis, Sum of Sales First 180 Days on Y axis; nothing else changed",
+      "time": "2027-01-01T23:16:56",
+      "changes": 1,
+      "noise": 0
+    },
+    {
+      "number": 4,
+      "folder": "04-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-01T23:17:58",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 5,
+      "folder": "05-y-axis-sum",
+      "kind": "change",
+      "note": "Moved Sales First 180 Days from Legend (Series) to the Y-axis well and set it to Sum",
+      "time": "2027-01-01T23:20:28",
+      "changes": 6,
+      "noise": 0
     }
   ]
 }

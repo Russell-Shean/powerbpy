@@ -1,0 +1,97 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json": [
+    {
+      "op": "add",
+      "path": "",
+      "value": {
+        "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+        "name": "d77f171a4ae76bd67445",
+        "position": {
+          "x": 10,
+          "y": 0,
+          "z": 0,
+          "height": 280,
+          "width": 280,
+          "tabOrder": 0
+        },
+        "visual": {
+          "visualType": "lineChart",
+          "query": {
+            "queryState": {
+              "Category": {
+                "projections": [
+                  {
+                    "field": {
+                      "Column": {
+                        "Expression": {
+                          "SourceRef": {
+                            "Entity": "sales_final_dataset"
+                          }
+                        },
+                        "Property": "Name"
+                      }
+                    },
+                    "queryRef": "sales_final_dataset.Name",
+                    "nativeQueryRef": "Name",
+                    "active": true
+                  }
+                ]
+              },
+              "Series": {
+                "projections": [
+                  {
+                    "field": {
+                      "Column": {
+                        "Expression": {
+                          "SourceRef": {
+                            "Entity": "sales_final_dataset"
+                          }
+                        },
+                        "Property": "Sales First 180 Days"
+                      }
+                    },
+                    "queryRef": "sales_final_dataset.Sales First 180 Days",
+                    "nativeQueryRef": "Sales First 180 Days"
+                  }
+                ]
+              }
+            }
+          },
+          "drillFilterOtherVisuals": true
+        },
+        "filterConfig": {
+          "filters": [
+            {
+              "name": "7e81c1910b34a3c885d7",
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "sales_final_dataset"
+                    }
+                  },
+                  "Property": "Name"
+                }
+              },
+              "type": "Categorical"
+            },
+            {
+              "name": "18424de9857037553de0",
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "sales_final_dataset"
+                    }
+                  },
+                  "Property": "Sales First 180 Days"
+                }
+              },
+              "type": "Advanced"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

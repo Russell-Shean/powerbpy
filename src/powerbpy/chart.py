@@ -43,7 +43,8 @@ class _Chart(_Visual):
                  parent_group_id,
                  background_color,
                  background_color_alpha,
-                 alt_text="A chart"):
+                 alt_text="A chart",
+                 series_var=None):
 
         '''This function adds a new chart to a page in a power BI dashboard report.
         Parameters
@@ -79,6 +80,8 @@ class _Chart(_Visual):
             Where the visual comes in the page's keyboard navigation order: pressing Tab moves focus from visual to visual in this order, which is also the order keyboard and screen reader users meet the visuals in. Microsoft's report schema describes it as "the selection order for this visual when using keyboard (tab key) to navigate the visuals on the containing page". Lower numbers come first. Power BI Desktop numbers visuals in steps of 1000 (0, 1000, 2000, ...) and authors can change the order in View > Selection > Tab order. Defaults to -1001, which puts the visual ahead of any visual Desktop has numbered. Visuals with the same number have no documented order among themselves, so when the order matters give each visual its own increasing number, for example left to right and top to bottom.
         z_position: int
             The z index for the visual. (Larger number means more to the front, smaller number means more to the back). Defaults to 6000
+        series_var: str
+            Optional column name from data_source for the Legend well: one line (or bar) per value of this column.
         '''
 
 
@@ -108,11 +111,15 @@ class _Chart(_Visual):
 
         # Fields: the x axis column, and the aggregated y axis column, sorted largest first
         y_field = aggregation(data_source, y_axis_var, y_axis_var_aggregation_type)
+        roles = {"Category": [column_projection(data_source, x_axis_var, active=True)]}
+        if series_var is not None:
+            # The Legend well; recorded from Power BI Desktop (tools/pbipgen/recordings/line_chart)
+            roles["Series"] = [column_projection(data_source, series_var)]
+        roles["Y"] = [projection(y_field,
+                                 f"{y_axis_var_aggregation_type}({data_source}.{y_axis_var})",
+                                 f"{y_axis_var_aggregation_type} of {y_axis_var}")]
         self.set_query(
-            {"Category": [column_projection(data_source, x_axis_var, active=True)],
-             "Y": [projection(y_field,
-                              f"{y_axis_var_aggregation_type}({data_source}.{y_axis_var})",
-                              f"{y_axis_var_aggregation_type} of {y_axis_var}")]},
+            roles,
             sort_definition={"sort": [{"field": y_field, "direction": "Descending"}],
                              "isDefaultSort": True})
 

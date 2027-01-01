@@ -10,7 +10,15 @@ import pytest
 
 from tools.pbipgen import cli, noise, recorder, tmdl
 from tools.pbipgen import report as report_module
-from tools.pbipgen.diff import ADD, REMOVE, REPLACE, Change, diff_projects, diff_values
+from tools.pbipgen.diff import (
+    ADD,
+    REMOVE,
+    REPLACE,
+    Change,
+    apply_patch,
+    diff_projects,
+    diff_values,
+)
 from tools.pbipgen.project import load_file, load_project, normalised_text
 from tools.pbipgen.recorder import noop_save as real_noop_save
 from tools.pbipgen.recorder import wait_for_desktop as real_wait_for_desktop
@@ -448,3 +456,15 @@ def test_snapshots_are_git_ignored(path, ignored):
     result = subprocess.run(["git", "check-ignore", "-q", "--no-index", path], check=False,
                             cwd=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     assert (result.returncode == 0) is ignored
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ({"a": [1, 2, 3, 4], "b": {"c": 1}, "x/y": 1}, {"a": [9], "b": {"d": [1, {"e": 2}]}, "x/y": 2}),
+    ([1, 2], [1, 2, 3, {"a": None}]),
+    ({"a": 1}, {"a": 1}),
+])
+def test_apply_patch_reproduces_the_new_document(old, new):
+    patch = json_patches(list(diff_values(old, new, "f"))).get("f", [])
+    assert apply_patch(old, patch) == new
+    assert apply_patch({"x": 1}, [{"op": "add", "path": "", "value": new}]) == new
+    assert apply_patch(new, [{"op": "remove", "path": ""}]) is None
