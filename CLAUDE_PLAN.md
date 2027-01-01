@@ -877,6 +877,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 17-line-width-5 | Lines > Width = 5 | `lineStyles.strokeWidth = 5D`, merged into the lineStyles entry that already held showMarker |
 | 18-noop | automatic no-op save | 0 changes |
 | 19-secondary-y | Legend field removed, Sales Last 180 Days in Secondary y-axis (Sum) | **Desktop refuses a secondary y-axis field while Legend has one**. Writes a `Y2` well shaped like `Y` (same CountNonNull queryRef quirk); sort unchanged; the legend's filter became an Advanced aggregation filter |
+| 20-noop | automatic no-op save | 0 changes |
+| 21-y-axis-range | Y-axis > Range: Minimum 0, Maximum 5000 | `valueAxis.start = 0D`, `valueAxis.end = 5000D` (the object powerbpy already uses for the axis title) |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -925,7 +927,9 @@ parameters from constants):
    a selector) are not covered yet.
 6. [x] `secondary-y` (step 19): it stays a `lineChart` with a `Y2` well.
    Formatting the secondary axis (`y2Axis` object) isn't recorded yet.
-7. `x-axis-title-off`, `y-axis-range-0-5000`.
+7. [x] `y-axis-range` (step 21). Not recorded yet: x axis (categoryAxis)
+   formatting, secondary axis formatting (y2Axis), per-series settings
+   (selectors).
 **Microsoft's report theme schema lists every formatting option.**
 `reportThemeSchema-<version>.json` in github.com/microsoft/powerbi-desktop-samples
 ("Report Theme JSON Schema", one file per Desktop release; 2.161 matches our
@@ -967,7 +971,20 @@ Done (2027-01-01):
 - [x] `secondary_y_axis_var` (+ aggregation, default Sum) on
   `add_line_chart()` / `_Chart`: refused with `series_var` and on non-line
   charts, as Desktop does. Matches step 19; the whole chart after step 19
-  (query and formatting) matches Desktop. Checked against step
+  (query and formatting) matches Desktop.
+- [x] `chart.set_y_axis(start, end, show, show_title, title_text,
+  display_units, decimal_places, log_scale, invert, show_gridlines,
+  font_size, color)` (valueAxis; any chart) and `add_line_chart(y_axis_start=,
+  y_axis_end=)`. The range matches step 21; merging keeps the axis title
+  powerbpy writes.
+
+Remaining before merging `line-chart`:
+- [ ] Add a line chart to the test dashboard (`src/test_script_prod.py`), so
+  the Desktop CI workflow renders it (a merge check from Part 6), plus
+  snapshots and a screenshot baseline.
+- [ ] A docs example for `add_line_chart()` and the setters.
+- [ ] Decide where `line-chart` merges: into `succum-to-claud`, or a PR to
+  main. Checked against step
   13. `test_whole_recorded_chart_matches_desktop` builds everything recorded
   so far in one `add_line_chart()` call and compares with Desktop's saved
   visual: the query and every formatting object match (only the axis titles

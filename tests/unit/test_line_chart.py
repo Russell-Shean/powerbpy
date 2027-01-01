@@ -7,7 +7,8 @@ Starting Size in the Legend well, step 09 moved the legend to Bottom Right,
 step 11 turned markers on, step 13 turned data labels on, and step 15 set
 their display units to Thousands and their minimum offset to 0, step 17
 set the line width to 5, and step 19 removed the Legend field and added a
-secondary y axis (Desktop refuses one while Legend has a field). Replaying the committed
+secondary y axis (Desktop refuses one while Legend has a field), and step 21
+set the y axis range to 0-5000. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -291,3 +292,32 @@ def test_secondary_y_axis_rules(data_page, visual_json):
     assert (y2["field"]["Aggregation"]["Function"], y2["queryRef"], y2["nativeQueryRef"]) == (
         1, "Avg(sales_final_dataset.Sales Last 180 Days)", "Avg of Sales Last 180 Days")
     assert chart in data_page.visuals
+
+
+def test_y_axis_range_matches_desktop(data_page, visual_json):
+    # Step 21: Y-axis > Range, Minimum 0 and Maximum 5000 -> valueAxis.start / end.
+    chart = data_page.add_line_chart(**ARGS, y_axis_start=0, y_axis_end=5000)
+    theirs = desktop_visual(*STEPS_TO_19, "21-y-axis-range")["visual"]["objects"]["valueAxis"]
+    ours = visual_json(chart)["visual"]["objects"]["valueAxis"]
+    # powerbpy also writes the axis title (titleText); everything Desktop wrote matches.
+    assert {key: value for key, value in ours[0]["properties"].items() if key != "titleText"} == theirs[0]["properties"]
+    assert ours[0]["properties"]["titleText"]["expr"]["Literal"]["Value"] == "'Sales First 180 Days'"
+
+
+def test_set_y_axis_options(data_page, visual_json):
+    chart = data_page.add_line_chart(**ARGS).set_y_axis(
+        start=-10.5, show=True, show_title=False, display_units="Millions", decimal_places=2, log_scale=False,
+        invert=True, show_gridlines=False, font_size=9, color="#605E5C")
+    properties = visual_json(chart)["visual"]["objects"]["valueAxis"][0]["properties"]
+    assert {key: value["expr"]["Literal"]["Value"] for key, value in properties.items() if "expr" in value} == {
+        "titleText": "'Sales First 180 Days'", "start": "-10.5D", "show": "true", "showAxisTitle": "false",
+        "labelDisplayUnits": "1000000D", "labelPrecision": "2D", "logAxisScale": "false", "invertAxis": "true",
+        "gridlineShow": "false", "fontSize": "9D"}
+    assert properties["labelColor"]["solid"]["color"]["expr"]["Literal"]["Value"] == "'#605E5C'"
+
+
+@pytest.mark.parametrize("bad", [{"start": "0"}, {"end": True}, {"start": 10, "end": 5}, {"display_units": "K"},
+                                 {"decimal_places": -1}, {"invert": 1}, {"font_size": 100}, {"color": "grey"}])
+def test_set_y_axis_rejects_bad_values(data_page, bad):
+    with pytest.raises(ValueError):
+        data_page.add_line_chart(**ARGS).set_y_axis(**bad)

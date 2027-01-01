@@ -229,6 +229,8 @@ class _Page:
                        show_markers=None,
                        show_data_labels=None,
                        line_width=None,
+                       y_axis_start=None,
+                       y_axis_end=None,
                        visual_title=None,
                        x_axis_title=None,
                        y_axis_title=None,
@@ -288,6 +290,9 @@ class _Page:
         line_width : int or float
             Width of the lines in pixels. For dashed, smooth or step lines and line colors, call set_lines() on the
             returned chart.
+        y_axis_start, y_axis_end : int or float
+            A fixed y axis range (minimum and maximum). By default Power BI fits the range to the data. For more
+            axis settings, call set_y_axis() on the returned chart.
         visual_title : str
             The title above the chart.
         x_axis_title : str
@@ -341,7 +346,8 @@ class _Page:
         return (chart.set_legend(show=show_legend, position=legend_position)
                 .set_markers(show=show_markers)
                 .set_data_labels(show=show_data_labels)
-                .set_lines(width=line_width))
+                .set_lines(width=line_width)
+                .set_y_axis(start=y_axis_start, end=y_axis_end))
 
     # pylint: disable=too-many-arguments
     def add_text_box(self,

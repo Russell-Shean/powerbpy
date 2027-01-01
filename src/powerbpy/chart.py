@@ -32,6 +32,7 @@ MARKER_SHAPES = ("circle", "square", "diamond", "triangle", "x", "shortDash", "l
 LABEL_POSITIONS = ("Auto", "Above", "Under", "InsideEnd", "OutsideEnd", "InsideCenter", "InsideBase")
 # Display units: names to Power BI's values (labels.labelDisplayUnits in the
 # report theme schema). Recorded: Thousands is written as 1000D (line_chart step 15).
+# The y axis range is written the same way: valueAxis.start = 0D, end = 5000D (step 21).
 DISPLAY_UNITS = {"Auto": 0, "None": 1, "Thousands": 1000, "Millions": 1000000,
                  "Billions": 1000000000, "Trillions": 1000000000000}
 # Line settings, also in lineStyles (recorded: Width 5 is written as
@@ -308,11 +309,8 @@ class _Chart(_Visual):
         _check_bools(show=show, bold=bold, italic=italic, underline=underline)
         if position is not None and position not in LABEL_POSITIONS:
             raise ValueError(f"position must be one of {', '.join(LABEL_POSITIONS)}, not {position!r}")
-        if display_units is not None and display_units not in DISPLAY_UNITS:
-            raise ValueError(f"display_units must be one of {', '.join(DISPLAY_UNITS)}, not {display_units!r}")
-        if decimal_places is not None and (isinstance(decimal_places, bool) or not isinstance(decimal_places, int)
-                                           or decimal_places < 0):
-            raise ValueError(f"decimal_places must be a whole number, 0 or more, not {decimal_places!r}")
+        _check_display_units(display_units)
+        _check_decimal_places(decimal_places)
         if minimum_offset is not None and (isinstance(minimum_offset, bool)
                                            or not isinstance(minimum_offset, (int, float)) or minimum_offset < 0):
             raise ValueError(f"minimum_offset must be a number, 0 or more, not {minimum_offset!r}")
@@ -364,6 +362,71 @@ class _Chart(_Visual):
             "strokeWidth": width, "lineStyle": style, "lineChartType": interpolation,
             "strokeColor": None if color is None else solid_color(color), "areaShow": shade_area})
 
+    # pylint: disable=too-many-arguments, too-many-locals
+    def set_y_axis(self, *,
+                   start=None,
+                   end=None,
+                   show=None,
+                   show_title=None,
+                   title_text=None,
+                   display_units=None,
+                   decimal_places=None,
+                   log_scale=None,
+                   invert=None,
+                   show_gridlines=None,
+                   font_size=None,
+                   color=None):
+        '''Format the chart's y (value) axis (Format visual > Visual > Y-axis)
+
+        Only the settings you pass are written; the rest keep their current values.
+
+        Parameters
+        ----------
+        start, end : int or float
+            The axis range: its minimum and maximum. By default Power BI fits the range to the data.
+        show : bool
+            Show or hide the axis.
+        show_title : bool
+            Show or hide the axis title.
+        title_text : str
+            The axis title.
+        display_units : str
+            "Auto", "None", "Thousands", "Millions", "Billions" or "Trillions".
+        decimal_places : int
+            Decimal places for the axis labels, 0 or more.
+        log_scale : bool
+            Use a logarithmic scale.
+        invert : bool
+            Invert the range (largest values at the bottom).
+        show_gridlines : bool
+            Show or hide the horizontal gridlines.
+        font_size : int or float
+            Text size of the axis labels, 8 to 60.
+        color : str
+            Color of the axis labels, as a hex code.
+
+        Returns
+        -------
+        The chart, so calls can be chained.
+        '''
+        for name, value in (("start", start), ("end", end)):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+                raise ValueError(f"{name} must be a number, not {value!r}")
+        if start is not None and end is not None and start >= end:
+            raise ValueError(f"start ({start}) must be less than end ({end})")
+        _check_bools(show=show, show_title=show_title, log_scale=log_scale, invert=invert,
+                     show_gridlines=show_gridlines)
+        _check_display_units(display_units)
+        _check_decimal_places(decimal_places)
+        _check_font_size(font_size)
+        check_color("color", color)
+        return self._update("valueAxis", {
+            "start": start, "end": end, "show": show, "showAxisTitle": show_title, "titleText": title_text,
+            "labelDisplayUnits": None if display_units is None else DISPLAY_UNITS[display_units],
+            "labelPrecision": decimal_places, "logAxisScale": log_scale, "invertAxis": invert,
+            "gridlineShow": show_gridlines, "fontSize": font_size,
+            "labelColor": None if color is None else solid_color(color)})
+
     def _check_line_style_chart(self, what):
         chart_type = self.visual_json["visual"]["visualType"]
         if chart_type not in LINE_STYLE_CHART_TYPES:
@@ -390,3 +453,14 @@ def _check_font_size(font_size):
     if font_size is not None and (isinstance(font_size, bool) or not isinstance(font_size, (int, float))
                                   or not 8 <= font_size <= 60):
         raise ValueError(f"font_size must be a number from 8 to 60, not {font_size!r}")
+
+
+def _check_display_units(display_units):
+    if display_units is not None and display_units not in DISPLAY_UNITS:
+        raise ValueError(f"display_units must be one of {', '.join(DISPLAY_UNITS)}, not {display_units!r}")
+
+
+def _check_decimal_places(decimal_places):
+    if decimal_places is not None and (isinstance(decimal_places, bool) or not isinstance(decimal_places, int)
+                                       or decimal_places < 0):
+        raise ValueError(f"decimal_places must be a whole number, 0 or more, not {decimal_places!r}")
