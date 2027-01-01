@@ -225,6 +225,7 @@ class _Page:
                        show_legend=None,
                        legend_position=None,
                        show_markers=None,
+                       show_data_labels=None,
                        visual_title=None,
                        x_axis_title=None,
                        y_axis_title=None,
@@ -273,6 +274,9 @@ class _Page:
         show_markers : bool
             Show a marker on every data point. Power BI hides them by default. For the marker's shape, size and
             color, call set_markers() on the returned chart.
+        show_data_labels : bool
+            Write each data point's value next to it. Power BI hides them by default. For their position and text,
+            call set_data_labels() on the returned chart.
         visual_title : str
             The title above the chart.
         x_axis_title : str
@@ -317,7 +321,9 @@ class _Page:
                               z_position=z_position,
                               parent_group_id=parent_group_id,
                               alt_text=alt_text)
-        return chart.set_legend(show=show_legend, position=legend_position).set_markers(show=show_markers)
+        return (chart.set_legend(show=show_legend, position=legend_position)
+                .set_markers(show=show_markers)
+                .set_data_labels(show=show_data_labels))
 
     # pylint: disable=too-many-arguments
     def add_text_box(self,

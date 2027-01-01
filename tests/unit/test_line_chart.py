@@ -4,7 +4,7 @@ The recording is tools/pbipgen/recordings/line_chart: step 03 added a line chart
 in Desktop (Name on the axis; the sales column landed in the Legend well),
 step 05 moved the sales column to the Y well with Sum, step 07 put
 Starting Size in the Legend well, step 09 moved the legend to Bottom Right,
-and step 11 turned markers on. Replaying the committed
+step 11 turned markers on, and step 13 turned data labels on. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -160,3 +160,36 @@ def test_markers_need_a_line_or_area_chart(data_page):
                                        x_position=0, y_position=0, height=200, width=200)
     with pytest.raises(ValueError, match="lineChart"):
         column_chart.set_markers(show=True)
+
+
+ALL_STEPS = ("03-add-line-chart", "05-y-axis-sum", "07-legend-field", "09-legend-position-bottom-right",
+             "11-markers-on", "13-data-labels-on")
+
+
+def test_whole_recorded_chart_matches_desktop(data_page, visual_json):
+    # Everything recorded so far, built in one call, against the visual Desktop saved after step 13.
+    ours = visual_json(data_page.add_line_chart(
+        **ARGS, series_var="Starting Size", legend_position="BottomRight",
+        show_markers=True, show_data_labels=True))["visual"]
+    theirs = desktop_visual(*ALL_STEPS)["visual"]
+    theirs["query"]["queryState"]["Y"]["projections"][0]["queryRef"] = "Sum(sales_final_dataset.Sales First 180 Days)"
+    assert ours["query"] == theirs["query"]
+    assert ours["visualType"] == theirs["visualType"]
+    # Desktop has no axis titles (none were typed); everything else in objects matches.
+    assert {key: value for key, value in ours["objects"].items()
+            if key not in ("categoryAxis", "valueAxis")} == theirs["objects"]
+
+
+def test_set_data_labels_options(data_page, visual_json):
+    chart = data_page.add_line_chart(**ARGS).set_data_labels(show=True, position="Above", font_size=10,
+                                                             color="#252423", italic=True)
+    properties = visual_json(chart)["visual"]["objects"]["labels"][0]["properties"]
+    assert {key: value["expr"]["Literal"]["Value"] for key, value in properties.items() if "expr" in value} == {
+        "show": "true", "labelPosition": "'Above'", "fontSize": "10D", "italic": "true"}
+    assert properties["color"]["solid"]["color"]["expr"]["Literal"]["Value"] == "'#252423'"
+
+
+@pytest.mark.parametrize("bad", [{"show": 1}, {"position": "Left"}, {"font_size": 61}, {"color": "#12"}])
+def test_set_data_labels_rejects_bad_values(data_page, bad):
+    with pytest.raises(ValueError):
+        data_page.add_line_chart(**ARGS).set_data_labels(**bad)

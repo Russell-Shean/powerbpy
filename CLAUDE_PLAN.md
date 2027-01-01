@@ -869,6 +869,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 09-legend-position-bottom-right | Legend position from Top Left (default) to Bottom Right | only `objects.legend[0].properties.position = 'BottomRight'`: Desktop writes just the changed property |
 | 10-noop | automatic no-op save | 0 changes |
 | 11-markers-on | Format visual > Markers on | `objects.lineStyles[0].properties.showMarker = true`: markers are in **lineStyles**, not the `markers` object (which only has marker border, rotation and transparency) |
+| 12-noop | automatic no-op save | 0 changes |
+| 13-data-labels-on | Format visual > Data labels on | `objects.labels[0].properties.show = true` |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -903,7 +905,11 @@ parameters from constants):
    solid/dashed/dotted, lineChartType linear/smooth/step, strokeColor,
    areaShow). Only lineChart, the area charts and the two line/column combo
    charts have it.
-4. `data-labels-on`, then `data-labels-color`.
+4. [x] `data-labels-on` (step 13). `labels` has about 70 properties (value,
+   title and detail labels, background, leader lines). Still to record:
+   **display units and decimal places**. They are integers, and we haven't
+   seen how Desktop writes an integer literal in a visual (`1000D` or
+   `1000L`?), so `set_data_labels()` leaves them out for now.
 5. `line-width-1` / `line-width-5` and `line-style-dashed` (Format > Lines).
 6. `secondary-y`: Sales Last 180 Days on the secondary Y axis
    (`lineChart` vs `lineClusteredColumnComboChart`?).
@@ -937,6 +943,12 @@ Done (2027-01-01):
   `add_line_chart(show_markers=)`. It refuses chart types without lineStyles.
   showMarker is checked against step 11; shape, size and color follow the
   schema and the JSON shape already recorded for legend values.
+- [x] `chart.set_data_labels(show, position, font_size, color, bold, italic,
+  underline)` and `add_line_chart(show_data_labels=)`. Checked against step
+  13. `test_whole_recorded_chart_matches_desktop` builds everything recorded
+  so far in one `add_line_chart()` call and compares with Desktop's saved
+  visual: the query and every formatting object match (only the axis titles
+  differ, because they weren't typed in Desktop).
 
 From these: the shared setters (`set_legend`, `set_markers`,
 `set_data_labels`, `set_lines`), written by hand on `_Visual`/`_Chart` with

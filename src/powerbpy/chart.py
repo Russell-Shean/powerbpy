@@ -26,6 +26,10 @@ LEGEND_POSITIONS = ("Top", "TopCenter", "TopRight", "Bottom", "BottomCenter", "B
 # lineStyles.showMarker = true, line_chart step 11). Shapes and the chart types
 # that have lineStyles are from the report theme schema (2.161).
 MARKER_SHAPES = ("circle", "square", "diamond", "triangle", "x", "shortDash", "longDash", "plus")
+# Data label positions, from the report theme schema (2.161, labels.labelPosition).
+# Line charts use Auto, Above and Under; column and bar charts use the Inside*
+# and OutsideEnd positions.
+LABEL_POSITIONS = ("Auto", "Above", "Under", "InsideEnd", "OutsideEnd", "InsideCenter", "InsideBase")
 LINE_STYLE_CHART_TYPES = ("lineChart", "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart",
                           "lineStackedColumnComboChart", "lineClusteredColumnComboChart")
 
@@ -188,9 +192,7 @@ class _Chart(_Visual):
         '''
         if position is not None and position not in LEGEND_POSITIONS:
             raise ValueError(f"position must be one of {', '.join(LEGEND_POSITIONS)}, not {position!r}")
-        if font_size is not None and (isinstance(font_size, bool) or not isinstance(font_size, (int, float))
-                                      or not 8 <= font_size <= 60):
-            raise ValueError(f"font_size must be a number from 8 to 60, not {font_size!r}")
+        _check_font_size(font_size)
         check_color("font_color", font_color)
         _check_bools(show=show, show_title=show_title, bold=bold, italic=italic, underline=underline)
 
@@ -233,6 +235,48 @@ class _Chart(_Visual):
             "showMarker": show, "markerShape": shape, "markerSize": size,
             "markerColor": None if color is None else solid_color(color)})
 
+    # pylint: disable=too-many-arguments
+    def set_data_labels(self, *,
+                        show=None,
+                        position=None,
+                        font_size=None,
+                        color=None,
+                        bold=None,
+                        italic=None,
+                        underline=None):
+        '''Format the chart's data labels, the values written next to each data point
+        (Format visual > Visual > Data labels)
+
+        Only the settings you pass are written; the rest keep their current values.
+
+        Parameters
+        ----------
+        show : bool
+            Show or hide data labels. Power BI hides them by default on line charts.
+        position : str
+            "Auto", "Above" or "Under" for line charts; "Auto", "InsideEnd", "OutsideEnd", "InsideCenter"
+            or "InsideBase" for column and bar charts.
+        font_size : int or float
+            Text size in points, 8 to 60.
+        color : str
+            Text color as a hex code, for example "#252423".
+        bold, italic, underline : bool
+            Text style.
+
+        Returns
+        -------
+        The chart, so calls can be chained.
+        '''
+        _check_bools(show=show, bold=bold, italic=italic, underline=underline)
+        if position is not None and position not in LABEL_POSITIONS:
+            raise ValueError(f"position must be one of {', '.join(LABEL_POSITIONS)}, not {position!r}")
+        _check_font_size(font_size)
+        check_color("color", color)
+        return self._update("labels", {
+            "show": show, "labelPosition": position, "fontSize": font_size,
+            "color": None if color is None else solid_color(color),
+            "bold": bold, "italic": italic, "underline": underline})
+
     def _update(self, name, properties):
         """Merge the properties that aren't None into a formatting object and rewrite visual.json."""
         properties = {key: value for key, value in properties.items() if value is not None}
@@ -247,3 +291,10 @@ def _check_bools(**values):
     for name, value in values.items():
         if value is not None and not isinstance(value, bool):
             raise ValueError(f"{name} must be True or False, not {value!r}")
+
+
+def _check_font_size(font_size):
+    """Raise ValueError unless font_size is None or a number from 8 to 60 (the schema's range)."""
+    if font_size is not None and (isinstance(font_size, bool) or not isinstance(font_size, (int, float))
+                                  or not 8 <= font_size <= 60):
+        raise ValueError(f"font_size must be a number from 8 to 60, not {font_size!r}")
