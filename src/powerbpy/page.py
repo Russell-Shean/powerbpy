@@ -222,6 +222,8 @@ class _Page:
                        width,
                        y_axis_var_aggregation_type="Sum",
                        series_var=None,
+                       secondary_y_axis_var=None,
+                       secondary_y_axis_var_aggregation_type="Sum",
                        show_legend=None,
                        legend_position=None,
                        show_markers=None,
@@ -266,6 +268,11 @@ class _Page:
             How to summarize the y axis column. Defaults to "Sum". Options: "Sum", "Avg" (or "Average"), "Count", "Min", "Max", "CountNonNull", "Median", "StandardDeviation", "Variance".
         series_var : str
             Optional column name from data_source for the Legend well: one line per value of this column.
+        secondary_y_axis_var : str
+            Optional column name from data_source for a second line, measured on a secondary y axis on the right.
+            Power BI doesn't allow it together with series_var.
+        secondary_y_axis_var_aggregation_type : str
+            How to summarize secondary_y_axis_var. Defaults to "Sum"; the same options as y_axis_var_aggregation_type.
         show_legend : bool
             Show or hide the legend. By default Power BI shows it when there is a series_var.
         legend_position : str
@@ -305,13 +312,18 @@ class _Page:
         The new chart (a _Chart).
         '''
 
-        chart = self.add_chart(visual_id=visual_id,
+        from powerbpy.chart import _Chart
+
+        chart = _Chart(self,
+                              visual_id=visual_id,
                               chart_type="lineChart",
                               data_source=data_source,
                               x_axis_var=x_axis_var,
                               y_axis_var=y_axis_var,
                               y_axis_var_aggregation_type=y_axis_var_aggregation_type,
                               series_var=series_var,
+                              secondary_y_axis_var=secondary_y_axis_var,
+                              secondary_y_axis_var_aggregation_type=secondary_y_axis_var_aggregation_type,
                               visual_title=visual_title,
                               x_axis_title=x_axis_var if x_axis_title is None else x_axis_title,
                               y_axis_title=y_axis_var if y_axis_title is None else y_axis_title,
@@ -325,6 +337,7 @@ class _Page:
                               z_position=z_position,
                               parent_group_id=parent_group_id,
                               alt_text=alt_text)
+        self.visuals.append(chart)
         return (chart.set_legend(show=show_legend, position=legend_position)
                 .set_markers(show=show_markers)
                 .set_data_labels(show=show_data_labels)

@@ -875,6 +875,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 15-data-labels-thousands | Data labels > Value > Display units = Thousands; Data labels > Minimum offset Auto to 0 | `labelDisplayUnits = 1000D`, `minimumOffset = 0D`, and `optimizeLabelDisplay = false` ("Auto" offset = optimize on; the UI can't set it back to Auto). **Whole numbers are written with `D` too**, like other numbers |
 | 16-noop | automatic no-op save | 0 changes |
 | 17-line-width-5 | Lines > Width = 5 | `lineStyles.strokeWidth = 5D`, merged into the lineStyles entry that already held showMarker |
+| 18-noop | automatic no-op save | 0 changes |
+| 19-secondary-y | Legend field removed, Sales Last 180 Days in Secondary y-axis (Sum) | **Desktop refuses a secondary y-axis field while Legend has one**. Writes a `Y2` well shaped like `Y` (same CountNonNull queryRef quirk); sort unchanged; the legend's filter became an Advanced aggregation filter |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -921,8 +923,8 @@ parameters from constants):
    come from the schema (lineStyle solid/dashed/dotted, lineChartType
    linear/smooth/step, strokeColor, areaShow). Per-series line settings (with
    a selector) are not covered yet.
-6. `secondary-y`: Sales Last 180 Days on the secondary Y axis
-   (`lineChart` vs `lineClusteredColumnComboChart`?).
+6. [x] `secondary-y` (step 19): it stays a `lineChart` with a `Y2` well.
+   Formatting the secondary axis (`y2Axis` object) isn't recorded yet.
 7. `x-axis-title-off`, `y-axis-range-0-5000`.
 **Microsoft's report theme schema lists every formatting option.**
 `reportThemeSchema-<version>.json` in github.com/microsoft/powerbi-desktop-samples
@@ -961,7 +963,11 @@ Done (2027-01-01):
 - [x] `chart.set_lines(width, style, interpolation, color, shade_area)` and
   `add_line_chart(line_width=)`. Width is matched against step 17; only line,
   area and line/column combo charts accept it (shared check with
-  set_markers). Checked against step
+  set_markers).
+- [x] `secondary_y_axis_var` (+ aggregation, default Sum) on
+  `add_line_chart()` / `_Chart`: refused with `series_var` and on non-line
+  charts, as Desktop does. Matches step 19; the whole chart after step 19
+  (query and formatting) matches Desktop. Checked against step
   13. `test_whole_recorded_chart_matches_desktop` builds everything recorded
   so far in one `add_line_chart()` call and compares with Desktop's saved
   visual: the query and every formatting object match (only the axis titles

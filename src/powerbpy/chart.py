@@ -72,7 +72,9 @@ class _Chart(_Visual):
                  background_color,
                  background_color_alpha,
                  alt_text="A chart",
-                 series_var=None):
+                 series_var=None,
+                 secondary_y_axis_var=None,
+                 secondary_y_axis_var_aggregation_type="Sum"):
 
         '''This function adds a new chart to a page in a power BI dashboard report.
         Parameters
@@ -110,15 +112,27 @@ class _Chart(_Visual):
             The z index for the visual. (Larger number means more to the front, smaller number means more to the back). Defaults to 6000
         series_var: str
             Optional column name from data_source for the Legend well: one line (or bar) per value of this column.
+        secondary_y_axis_var: str
+            Optional column name from data_source for a line chart's secondary y axis (on the right).
+            Power BI doesn't allow it together with series_var.
+        secondary_y_axis_var_aggregation_type: str
+            How to summarize secondary_y_axis_var; the same options as y_axis_var_aggregation_type. Defaults to "Sum".
         '''
 
 
 
-        if y_axis_var_aggregation_type not in AGGREGATION_FUNCTIONS:
-            raise ValueError(
-                f"y_axis_var_aggregation_type must be one of {sorted(AGGREGATION_FUNCTIONS)}, "
-                f"not {y_axis_var_aggregation_type!r}"
-            )
+        for name, value in (("y_axis_var_aggregation_type", y_axis_var_aggregation_type),
+                            ("secondary_y_axis_var_aggregation_type", secondary_y_axis_var_aggregation_type)):
+            if value not in AGGREGATION_FUNCTIONS:
+                raise ValueError(f"{name} must be one of {sorted(AGGREGATION_FUNCTIONS)}, not {value!r}")
+        if secondary_y_axis_var is not None:
+            # Recorded in Desktop (line_chart step 19): the Secondary y-axis well refuses
+            # fields while the Legend well has one, and only line charts have it.
+            if chart_type != "lineChart":
+                raise ValueError(f"secondary_y_axis_var needs a lineChart, not {chart_type}")
+            if series_var is not None:
+                raise ValueError("Power BI doesn't allow a secondary y axis on a line chart with a legend "
+                                 "(series_var); use one or the other")
 
         super().__init__(page=page,
                   visual_id=visual_id,
@@ -146,6 +160,12 @@ class _Chart(_Visual):
         roles["Y"] = [projection(y_field,
                                  f"{y_axis_var_aggregation_type}({data_source}.{y_axis_var})",
                                  f"{y_axis_var_aggregation_type} of {y_axis_var}")]
+        if secondary_y_axis_var is not None:
+            # The Secondary y-axis well, the same shape as Y (line_chart step 19)
+            agg = secondary_y_axis_var_aggregation_type
+            roles["Y2"] = [projection(aggregation(data_source, secondary_y_axis_var, agg),
+                                      f"{agg}({data_source}.{secondary_y_axis_var})",
+                                      f"{agg} of {secondary_y_axis_var}")]
         self.set_query(
             roles,
             sort_definition={"sort": [{"field": y_field, "direction": "Descending"}],

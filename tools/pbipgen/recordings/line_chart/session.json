@@ -178,6 +178,26 @@
       "time": "2027-01-02T00:11:27",
       "changes": 1,
       "noise": 0
+    },
+    {
+      "number": 18,
+      "folder": "18-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-02T00:15:51",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 19,
+      "folder": "19-secondary-y",
+      "kind": "change",
+      "note": "Build visual: removed Starting Size from the Legend well (a line chart can't have a secondary y-axis while Legend has a field; Desktop refused the drop), then added Sales Last 180 Days to the Secondary y-axis well (Sum)",
+      "time": "2027-01-02T00:21:35",
+      "changes": 6,
+      "noise": 0
     }
   ]
 }

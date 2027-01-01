@@ -5,8 +5,9 @@ in Desktop (Name on the axis; the sales column landed in the Legend well),
 step 05 moved the sales column to the Y well with Sum, step 07 put
 Starting Size in the Legend well, step 09 moved the legend to Bottom Right,
 step 11 turned markers on, step 13 turned data labels on, and step 15 set
-their display units to Thousands and their minimum offset to 0, and step 17
-set the line width to 5. Replaying the committed
+their display units to Thousands and their minimum offset to 0, step 17
+set the line width to 5, and step 19 removed the Legend field and added a
+secondary y axis (Desktop refuses one while Legend has a field). Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from powerbpy.chart import _Chart
 from tools.pbipgen.diff import apply_patch
 
 pytestmark = pytest.mark.unit
@@ -249,3 +251,43 @@ def test_lines_need_a_line_or_area_chart(data_page):
                               x_position=0, y_position=0, height=200, width=200)
     with pytest.raises(ValueError, match="Lines can only be set"):
         bar_chart.set_lines(width=3)
+
+
+STEPS_TO_19 = (*ALL_STEPS, "15-data-labels-thousands", "17-line-width-5", "19-secondary-y")
+
+
+def test_secondary_y_axis_matches_desktop(data_page, visual_json):
+    chart = data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days",
+                                     legend_position="BottomRight", show_markers=True, line_width=5,
+                                     show_data_labels=True)
+    chart.set_data_labels(display_units="Thousands", minimum_offset=0)
+    ours = visual_json(chart)["visual"]
+    theirs = desktop_visual(*STEPS_TO_19)["visual"]
+    # Desktop's CountNonNull queryRef quirk (see test_line_chart_query_matches_desktop), on both value wells
+    for role, column in (("Y", "Sales First 180 Days"), ("Y2", "Sales Last 180 Days")):
+        projection = theirs["query"]["queryState"][role]["projections"][0]
+        assert projection["queryRef"] == f"CountNonNull(sales_final_dataset.{column})"
+        projection["queryRef"] = f"Sum(sales_final_dataset.{column})"
+    assert ours["query"] == theirs["query"]
+    assert {key: value for key, value in ours["objects"].items()
+            if key not in ("categoryAxis", "valueAxis")} == theirs["objects"]
+
+
+def test_secondary_y_axis_rules(data_page, visual_json):
+    with pytest.raises(ValueError, match="legend"):
+        data_page.add_line_chart(**ARGS, series_var="Starting Size", secondary_y_axis_var="Sales Last 180 Days")
+    with pytest.raises(ValueError, match="secondary_y_axis_var_aggregation_type"):
+        data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days",
+                                 secondary_y_axis_var_aggregation_type="Mode")
+    with pytest.raises(ValueError, match="lineChart"):
+        _Chart(data_page, visual_id="col", chart_type="columnChart", data_source="sales_final_dataset",
+               visual_title=None, x_axis_title="Name", y_axis_title="Sales", x_axis_var="Name",
+               y_axis_var="Sales First 180 Days", y_axis_var_aggregation_type="Sum", x_position=0, y_position=0,
+               height=200, width=200, tab_order=-1001, z_position=6000, parent_group_id=None,
+               background_color=None, background_color_alpha=None, secondary_y_axis_var="Sales Last 180 Days")
+    chart = data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days",
+                                     secondary_y_axis_var_aggregation_type="Avg")
+    y2 = visual_json(chart)["visual"]["query"]["queryState"]["Y2"]["projections"][0]
+    assert (y2["field"]["Aggregation"]["Function"], y2["queryRef"], y2["nativeQueryRef"]) == (
+        1, "Avg(sales_final_dataset.Sales Last 180 Days)", "Avg of Sales Last 180 Days")
+    assert chart in data_page.visuals
