@@ -138,6 +138,26 @@
       "time": "2027-01-01T23:54:43",
       "changes": 1,
       "noise": 0
+    },
+    {
+      "number": 14,
+      "folder": "14-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-01T23:58:19",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 15,
+      "folder": "15-data-labels-thousands",
+      "kind": "change",
+      "note": "Format visual > Data labels > Value > Display units set to Thousands; and Data labels > Minimum offset changed from Auto to 0 (Desktop then also writes optimizeLabelDisplay = false; the UI can't set it back to Auto)",
+      "time": "2027-01-02T00:04:50",
+      "changes": 3,
+      "noise": 0
     }
   ]
 }

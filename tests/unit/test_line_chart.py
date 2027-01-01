@@ -4,7 +4,8 @@ The recording is tools/pbipgen/recordings/line_chart: step 03 added a line chart
 in Desktop (Name on the axis; the sales column landed in the Legend well),
 step 05 moved the sales column to the Y well with Sum, step 07 put
 Starting Size in the Legend well, step 09 moved the legend to Bottom Right,
-step 11 turned markers on, and step 13 turned data labels on. Replaying the committed
+step 11 turned markers on, step 13 turned data labels on, and step 15 set
+their display units to Thousands and their minimum offset to 0. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -191,5 +192,27 @@ def test_set_data_labels_options(data_page, visual_json):
 
 @pytest.mark.parametrize("bad", [{"show": 1}, {"position": "Left"}, {"font_size": 61}, {"color": "#12"}])
 def test_set_data_labels_rejects_bad_values(data_page, bad):
+    with pytest.raises(ValueError):
+        data_page.add_line_chart(**ARGS).set_data_labels(**bad)
+
+
+def test_display_units_and_offset_match_desktop(data_page, visual_json):
+    # Step 15: Display units = Thousands, Minimum offset = 0 (Desktop adds optimizeLabelDisplay = false).
+    chart = data_page.add_line_chart(**ARGS, show_data_labels=True)
+    chart.set_data_labels(display_units="Thousands", minimum_offset=0)
+    theirs = desktop_visual(*ALL_STEPS, "15-data-labels-thousands")["visual"]["objects"]["labels"]
+    assert visual_json(chart)["visual"]["objects"]["labels"] == theirs
+
+
+def test_decimal_places_are_written_like_other_numbers(data_page, visual_json):
+    chart = data_page.add_line_chart(**ARGS).set_data_labels(decimal_places=1, display_units="None")
+    properties = visual_json(chart)["visual"]["objects"]["labels"][0]["properties"]
+    assert properties["labelPrecision"]["expr"]["Literal"]["Value"] == "1D"
+    assert properties["labelDisplayUnits"]["expr"]["Literal"]["Value"] == "1D"
+
+
+@pytest.mark.parametrize("bad", [{"display_units": "thousands"}, {"display_units": 1000}, {"decimal_places": 1.5},
+                                 {"decimal_places": -1}, {"minimum_offset": -2}, {"minimum_offset": False}])
+def test_set_data_labels_rejects_bad_numbers(data_page, bad):
     with pytest.raises(ValueError):
         data_page.add_line_chart(**ARGS).set_data_labels(**bad)

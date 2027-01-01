@@ -30,6 +30,10 @@ MARKER_SHAPES = ("circle", "square", "diamond", "triangle", "x", "shortDash", "l
 # Line charts use Auto, Above and Under; column and bar charts use the Inside*
 # and OutsideEnd positions.
 LABEL_POSITIONS = ("Auto", "Above", "Under", "InsideEnd", "OutsideEnd", "InsideCenter", "InsideBase")
+# Display units: names to Power BI's values (labels.labelDisplayUnits in the
+# report theme schema). Recorded: Thousands is written as 1000D (line_chart step 15).
+DISPLAY_UNITS = {"Auto": 0, "None": 1, "Thousands": 1000, "Millions": 1000000,
+                 "Billions": 1000000000, "Trillions": 1000000000000}
 LINE_STYLE_CHART_TYPES = ("lineChart", "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart",
                           "lineStackedColumnComboChart", "lineClusteredColumnComboChart")
 
@@ -239,6 +243,9 @@ class _Chart(_Visual):
     def set_data_labels(self, *,
                         show=None,
                         position=None,
+                        display_units=None,
+                        decimal_places=None,
+                        minimum_offset=None,
                         font_size=None,
                         color=None,
                         bold=None,
@@ -256,6 +263,14 @@ class _Chart(_Visual):
         position : str
             "Auto", "Above" or "Under" for line charts; "Auto", "InsideEnd", "OutsideEnd", "InsideCenter"
             or "InsideBase" for column and bar charts.
+        display_units : str
+            Show values in "Thousands", "Millions", "Billions" or "Trillions", as they are ("None"), or let
+            Power BI choose ("Auto", the default).
+        decimal_places : int
+            How many decimal places to show, 0 or more.
+        minimum_offset : int or float
+            Minimum distance in pixels between a label and its data point. Setting it turns off Power BI's
+            "optimize label display" (the "Auto" offset), as Desktop does.
         font_size : int or float
             Text size in points, 8 to 60.
         color : str
@@ -267,13 +282,27 @@ class _Chart(_Visual):
         -------
         The chart, so calls can be chained.
         '''
+        # pylint: disable=too-many-locals
         _check_bools(show=show, bold=bold, italic=italic, underline=underline)
         if position is not None and position not in LABEL_POSITIONS:
             raise ValueError(f"position must be one of {', '.join(LABEL_POSITIONS)}, not {position!r}")
+        if display_units is not None and display_units not in DISPLAY_UNITS:
+            raise ValueError(f"display_units must be one of {', '.join(DISPLAY_UNITS)}, not {display_units!r}")
+        if decimal_places is not None and (isinstance(decimal_places, bool) or not isinstance(decimal_places, int)
+                                           or decimal_places < 0):
+            raise ValueError(f"decimal_places must be a whole number, 0 or more, not {decimal_places!r}")
+        if minimum_offset is not None and (isinstance(minimum_offset, bool)
+                                           or not isinstance(minimum_offset, (int, float)) or minimum_offset < 0):
+            raise ValueError(f"minimum_offset must be a number, 0 or more, not {minimum_offset!r}")
         _check_font_size(font_size)
         check_color("color", color)
         return self._update("labels", {
-            "show": show, "labelPosition": position, "fontSize": font_size,
+            "show": show, "labelPosition": position,
+            "labelDisplayUnits": None if display_units is None else DISPLAY_UNITS[display_units],
+            "labelPrecision": decimal_places,
+            "minimumOffset": minimum_offset,
+            "optimizeLabelDisplay": None if minimum_offset is None else False,
+            "fontSize": font_size,
             "color": None if color is None else solid_color(color),
             "bold": bold, "italic": italic, "underline": underline})
 

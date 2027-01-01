@@ -871,6 +871,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 11-markers-on | Format visual > Markers on | `objects.lineStyles[0].properties.showMarker = true`: markers are in **lineStyles**, not the `markers` object (which only has marker border, rotation and transparency) |
 | 12-noop | automatic no-op save | 0 changes |
 | 13-data-labels-on | Format visual > Data labels on | `objects.labels[0].properties.show = true` |
+| 14-noop | automatic no-op save | 0 changes |
+| 15-data-labels-thousands | Data labels > Value > Display units = Thousands; Data labels > Minimum offset Auto to 0 | `labelDisplayUnits = 1000D`, `minimumOffset = 0D`, and `optimizeLabelDisplay = false` ("Auto" offset = optimize on; the UI can't set it back to Auto). **Whole numbers are written with `D` too**, like other numbers |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -905,11 +907,14 @@ parameters from constants):
    solid/dashed/dotted, lineChartType linear/smooth/step, strokeColor,
    areaShow). Only lineChart, the area charts and the two line/column combo
    charts have it.
-4. [x] `data-labels-on` (step 13). `labels` has about 70 properties (value,
-   title and detail labels, background, leader lines). Still to record:
-   **display units and decimal places**. They are integers, and we haven't
-   seen how Desktop writes an integer literal in a visual (`1000D` or
-   `1000L`?), so `set_data_labels()` leaves them out for now.
+4. [x] `data-labels-on` (step 13) and `data-labels-thousands` (step 15).
+   `labels` has about 70 properties (value, title and detail labels,
+   background, leader lines). Step 15 settled the integer format: Desktop
+   writes `1000D`. So `_pbi_json.literal()`'s default `D` suffix is right for
+   visual formatting numbers, and `L` stays only where a recording shows it
+   (shape rotation angle). Desktop's UI labels sections differently from the
+   schema's property names; finding a setting through the Format pane's
+   search box works best when giving instructions.
 5. `line-width-1` / `line-width-5` and `line-style-dashed` (Format > Lines).
 6. `secondary-y`: Sales Last 180 Days on the secondary Y axis
    (`lineChart` vs `lineClusteredColumnComboChart`?).
@@ -943,8 +948,11 @@ Done (2027-01-01):
   `add_line_chart(show_markers=)`. It refuses chart types without lineStyles.
   showMarker is checked against step 11; shape, size and color follow the
   schema and the JSON shape already recorded for legend values.
-- [x] `chart.set_data_labels(show, position, font_size, color, bold, italic,
-  underline)` and `add_line_chart(show_data_labels=)`. Checked against step
+- [x] `chart.set_data_labels(show, position, display_units, decimal_places,
+  minimum_offset, font_size, color, bold, italic, underline)` and
+  `add_line_chart(show_data_labels=)`. Display units by name (Auto, None,
+  Thousands ... Trillions); minimum_offset also writes
+  optimizeLabelDisplay = false, as Desktop does. Step 15 is matched exactly. Checked against step
   13. `test_whole_recorded_chart_matches_desktop` builds everything recorded
   so far in one `add_line_chart()` call and compares with Desktop's saved
   visual: the query and every formatting object match (only the axis titles

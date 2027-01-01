@@ -1,0 +1,4 @@
+baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json
+  + /visual/objects/labels/0/properties/labelDisplayUnits = {"expr": {"Literal": {"Value": "1000D"}}}
+  + /visual/objects/labels/0/properties/minimumOffset = {"expr": {"Literal": {"Value": "0D"}}}
+  + /visual/objects/labels/0/properties/optimizeLabelDisplay = {"expr": {"Literal": {"Value": "false"}}}
