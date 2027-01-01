@@ -194,7 +194,26 @@ def build_test_dashboard(dashboard_path, data_dir="examples/data"):
     my_dashboard2 = Dashboard.load(dashboard_path)
 
 
-    my_dashboard2.new_page("Page 5?")
+    page5 = my_dashboard2.new_page("Page 5?")
+
+    # A line chart with a secondary y axis, markers and data labels (page 5)
+    page5.add_line_chart(visual_id="colonies_lost_and_added",
+                         data_source="colony",
+                         visual_title="Bee Colonies Lost and Added per Year",
+                         x_axis_var="year",
+                         x_axis_title="Year",
+                         y_axis_var="colony_lost",
+                         y_axis_title="Colonies lost",
+                         secondary_y_axis_var="colony_added",
+                         show_markers=True,
+                         show_data_labels=True,
+                         line_width=4,
+                         legend_position="BottomCenter",
+                         x_position=40,
+                         y_position=60,
+                         height=600,
+                         width=900,
+                         ).set_data_labels(display_units="Thousands", decimal_places=0)
 
 
     # Try loading a page and adding a text box

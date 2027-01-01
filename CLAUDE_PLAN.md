@@ -986,12 +986,16 @@ Done (2027-01-01):
   powerbpy writes.
 
 Remaining before merging `line-chart`:
-- [ ] Add a line chart to the test dashboard (`src/test_script_prod.py`), so
-  the Desktop CI workflow renders it (a merge check from Part 6), plus
-  snapshots and a screenshot baseline.
-- [ ] A docs example for `add_line_chart()` and the setters.
-- [ ] Decide where `line-chart` merges: into `succum-to-claud`, or a PR to
-  main. Checked against step
+- [x] Page 5 of the test dashboard has a line chart (secondary y axis,
+  markers, data labels in thousands, width 4). Snapshot added; the Desktop
+  test expects its title on the canvas. The old `page5.png` baseline (an
+  empty page) was removed; approve the new one from CI.
+- [x] Docs: `docs/example_dashboards/Line Chart/line_chart.qmd`, and
+  `chart._Chart` in the reference (the setters). Built locally:
+  quartodoc 0.11.1 crashes with griffe 2, so the docs workflow pins
+  `griffe<2`.
+- [x] Merge into `succum-to-claud` (the user's choice), not main.
+- [x] Coverage 100% (`tests/unit/test_rare_paths.py`), which found bug 27. Checked against step
   13. `test_whole_recorded_chart_matches_desktop` builds everything recorded
   so far in one `add_line_chart()` call and compares with Desktop's saved
   visual: the query and every formatting object match (only the axis titles

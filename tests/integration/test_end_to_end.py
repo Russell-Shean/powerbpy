@@ -52,7 +52,7 @@ def test_full_dashboard_visuals(built_scenario):
     assert by_page["page3"] == {"sales_sankey": by_page["page4"]["sales_sankey"], "sales_table": "tableEx"}
     assert by_page["page4"]["4th_page_arrow"] == "shape"
     assert by_page["page4"]["test_box"] == "textbox"
-    assert "page5" not in by_page
+    assert by_page["page5"] == {"colonies_lost_and_added": "lineChart"}
 
 
 def test_full_dashboard_backgrounds(built_scenario):

@@ -45,6 +45,7 @@ quartodoc:
         # you can refer to anything: class methods, modules, etc..
         - dashboard.Dashboard
         - page._Page
+        - chart._Chart
 
 
 

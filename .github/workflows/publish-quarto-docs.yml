@@ -46,7 +46,9 @@ jobs:
       - name: Install dependencies
         run: |
           # install quartodoc and other things we may need?
-          python -m pip install quartodoc
+          # quartodoc 0.11.1 crashes with griffe 2 (parse_numpy() got an unexpected
+          # keyword argument 'allow_section_blank_line'; found 2027-01-02)
+          python -m pip install quartodoc "griffe<2"
           python -m pip install shiny shinylive
           python -m pip install --no-deps dascore==0.0.8
 

@@ -20,9 +20,12 @@ happens.
 
 ## Current baselines
 
-`page1.png`, `page2.png`, `page4.png` and `page5.png` come from run
+`page1.png`, `page2.png` and `page4.png` come from run
 50330246051 (commit e8bce31, Power BI Desktop on `windows-latest`, 1920x1080).
 `page3.png` is not approved yet: that run's page 3 screenshot has Desktop's
 "Refresh … cyclic reference" dialog over the table. Approve page 3 from the
 first run where it is clean (the workflow now opens the report with cached data
 and never clicks Desktop's Refresh button).
+
+`page5.png` was removed on 2027-01-02: page 5 was empty, and now holds the line
+chart. Approve the new one from the first clean run of the `line-chart` work.

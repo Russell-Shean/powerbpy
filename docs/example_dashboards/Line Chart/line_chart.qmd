@@ -1,0 +1,124 @@
+---
+title: "Line charts"
+date: 2027-01-02
+description: Add a line chart, then format its legend, markers, data labels, lines and y axis.
+---
+
+# Line charts
+
+`add_line_chart()` adds a line chart to a page. Its arguments cover the common
+settings. Each group of formatting settings also has a `set_...()` method on the
+chart it returns.
+
+The settings in the first table below were recorded in Power BI Desktop, and
+powerbpy writes the same report JSON that Desktop wrote. The extra `set_...()`
+options follow Microsoft's report theme schema.
+
+This example uses `colony.csv` from the package's
+[example data](https://github.com/Russell-Shean/powerbpy/tree/main/examples/data):
+the number of bee colonies lost and added in each US state each quarter.
+
+## A basic line chart
+
+```python
+import os
+
+from powerbpy import Dashboard
+
+dashboard = Dashboard.create(os.path.join(os.getcwd(), "line_chart_demo"))
+dashboard.add_local_csv(data_path="examples/data/colony.csv")
+page = dashboard.new_page(page_name="Bee colonies")
+
+chart = page.add_line_chart(visual_id="colonies_lost",
+                            data_source="colony",
+                            visual_title="Bee Colonies Lost per Year",
+                            x_axis_var="year",
+                            y_axis_var="colony_lost",
+                            y_axis_var_aggregation_type="Sum",
+                            x_position=40,
+                            y_position=60,
+                            height=600,
+                            width=900)
+```
+
+`y_axis_var_aggregation_type` defaults to `"Sum"`. It can also be `"Count"`,
+`"Min"`, `"Max"`, `"Avg"`, `"CountNonNull"` or `"Median"`, among others. The
+axis titles default to the column names. Change them with `x_axis_title` and
+`y_axis_title`.
+
+## One line per group, or a second y axis
+
+A line chart can split its values into one line per group, or plot a second
+value on its own y axis, but not both. Power BI doesn't allow a secondary y
+axis on a chart with a legend field, so powerbpy raises an error if you ask for
+both.
+
+```python
+# One line per state (the Legend well in Power BI)
+page.add_line_chart(visual_id="lost_by_state", data_source="colony",
+                    x_axis_var="year", y_axis_var="colony_lost", series_var="state",
+                    x_position=40, y_position=60, height=600, width=900)
+
+# Colonies added on a secondary y axis
+page.add_line_chart(visual_id="lost_and_added", data_source="colony",
+                    x_axis_var="year", y_axis_var="colony_lost",
+                    secondary_y_axis_var="colony_added",
+                    x_position=40, y_position=60, height=600, width=900)
+```
+
+## Formatting
+
+These arguments to `add_line_chart()` cover the usual formatting:
+
+| Argument | Power BI setting |
+|---|---|
+| `show_legend`, `legend_position` | Legend: on/off and position (`"Top"`, `"BottomCenter"`, `"RightCenter"`, …) |
+| `show_markers` | Markers: on/off |
+| `show_data_labels` | Data labels: on/off |
+| `line_width` | Lines: width |
+| `y_axis_start`, `y_axis_end` | Y-axis: range (minimum and maximum) |
+
+For more, call a `set_...()` method on the chart. Each one writes only the
+settings you pass, and returns the chart, so calls can be chained:
+
+```python
+(page.add_line_chart(visual_id="colonies_lost_and_added",
+                     data_source="colony",
+                     visual_title="Bee Colonies Lost and Added per Year",
+                     x_axis_var="year",
+                     x_axis_title="Year",
+                     y_axis_var="colony_lost",
+                     y_axis_title="Colonies lost",
+                     secondary_y_axis_var="colony_added",
+                     x_position=40, y_position=60, height=600, width=900)
+    .set_legend(position="BottomCenter", show_title=False, font_size=12)
+    .set_markers(show=True, shape="diamond", size=6)
+    .set_data_labels(show=True, display_units="Thousands", decimal_places=0)
+    .set_lines(width=4, style="dashed")
+    .set_y_axis(start=0, display_units="Thousands", show_gridlines=False))
+```
+
+| Method | Settings |
+|---|---|
+| `set_legend()` | show, position, title (show and text), font size, color, bold, italic, underline |
+| `set_markers()` | show, shape, size, color |
+| `set_data_labels()` | show, position, display units, decimal places, minimum offset, font size, color, bold, italic, underline |
+| `set_lines()` | width, style (solid, dashed, dotted), interpolation (linear, step, smooth), color, shade area |
+| `set_y_axis()` | range, show, title (show and text), display units, decimal places, log scale, invert, gridlines, font size, color |
+
+`set_legend()`, `set_data_labels()` and `set_y_axis()` work on every chart
+`add_chart()` makes. `set_markers()` and `set_lines()` work on line, area and
+line-and-column combo charts.
+
+Invalid values raise a `ValueError` when you call the method, instead of
+producing a report Power BI refuses to open. Examples: an unknown legend
+position, a font size outside 8-60, or a range whose minimum is above its
+maximum.
+
+See the [reference](../../reference/) for every argument.
+
+## See it in a dashboard
+
+Page 5 of the [test dashboard](../Test%20Dashboard/Testing%20Dashboard.qmd)
+has the chart above. CI opens it in Power BI Desktop on every change, to check
+that it draws.

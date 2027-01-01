@@ -143,6 +143,7 @@ CANVAS_TEXT = {
     "page2": ["Bigfoot sightings", "1-1.4", "8.61-27"],
     "page3": ["Store Sales Details", "Contoso Store Alaska", "Franche-Comté"],
     "page4": ["A test text box"],
+    "page5": ["Bee Colonies Lost and Added per Year", "Year"],
 }
 
 
