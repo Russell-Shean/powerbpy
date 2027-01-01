@@ -863,6 +863,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 03-add-line-chart | line chart with Name on the axis | one new visual.json; the sales column went to **Series** (Legend), not Y (see 44) |
 | 04-noop | automatic no-op save | 0 changes |
 | 05-y-axis-sum | column moved to Y, set to Sum | Y projection with `Aggregation` Function 0, default sort descending by Y, the field's filter becomes an aggregation filter |
+| 06-noop | automatic no-op save | 0 changes |
+| 07-legend-field | Starting Size in the Legend well | only a `Series` projection (same JSON as `series_var`) and a Categorical filter; the sort is unchanged |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -889,8 +891,7 @@ Done (2027-01-01):
 
 Next recordings (one change per step; two values each, so Phase 2 can tell
 parameters from constants):
-1. `legend-field`: Starting Size in the Legend well (confirms `series_var`
-   with a real category).
+1. [x] `legend-field` (step 07): confirms `series_var`.
 2. `legend-position-top`, then `legend-position-bottom`.
 3. `markers-on`, then `marker-size-5` / `marker-size-8` (Format > Markers).
 4. `data-labels-on`, then `data-labels-color`.

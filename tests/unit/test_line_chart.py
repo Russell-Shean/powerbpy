@@ -1,8 +1,9 @@
 """Unit tests for Page.add_line_chart(), checked against a Power BI Desktop recording.
 
 The recording is tools/pbipgen/recordings/line_chart: step 03 added a line chart
-in Desktop (Name on the axis; the sales column landed in the Legend well), and
-step 05 moved the sales column to the Y well with Sum. Replaying the committed
+in Desktop (Name on the axis; the sales column landed in the Legend well),
+step 05 moved the sales column to the Y well with Sum, and step 07 put
+Starting Size in the Legend well. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -50,11 +51,11 @@ def test_line_chart_query_matches_desktop(data_page, visual_json):
 
 
 def test_series_var_matches_desktops_legend_well(data_page, visual_json):
-    ours = visual_json(data_page.add_line_chart(**ARGS, series_var="Starting Size"))
-    theirs = desktop_visual("03-add-line-chart")
-    legend = theirs["visual"]["query"]["queryState"]["Series"]["projections"][0]
-    expected = json.loads(json.dumps(legend).replace("Sales First 180 Days", "Starting Size"))
-    assert ours["visual"]["query"]["queryState"]["Series"]["projections"] == [expected]
+    # Step 07 dragged Starting Size into the Legend well of the finished chart.
+    ours = visual_json(data_page.add_line_chart(**ARGS, series_var="Starting Size"))["visual"]["query"]
+    theirs = desktop_visual("03-add-line-chart", "05-y-axis-sum", "07-legend-field")["visual"]["query"]
+    theirs["queryState"]["Y"]["projections"][0]["queryRef"] = "Sum(sales_final_dataset.Sales First 180 Days)"
+    assert ours == theirs
 
 
 def test_line_chart_defaults(data_page, visual_json):
