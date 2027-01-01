@@ -70,6 +70,14 @@ into `test_dashboard/`, which is git-ignored.
   is tested in CI with Desktop 2.161.851.0 (December 2026). Everything in that
   folder, `python_resources/` included, is copied into each new dashboard.
 
+## pbipgen (tools/pbipgen)
+
+Developer tool (not shipped) that records features made in Desktop and diffs the
+saved files; see `tools/pbipgen/README.md` and Part 6 of CLAUDE_PLAN.md. Recording
+snapshots (`recordings/*/work/`, `recordings/*/*/project/`) are git-ignored
+because they hold local paths; everything pbipgen writes for committing goes
+through `report.scrub()`.
+
 ## Power BI Desktop facts (learned by experiment; see CLAUDE_PLAN.md 31-33)
 
 - A `.pbip` has no data. Desktop's data cache is

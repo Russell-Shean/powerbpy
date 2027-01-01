@@ -203,3 +203,8 @@ exported/
 fab-inspector-report/
 fab-inspector-*.log
 bpa.log
+
+# pbipgen recordings: the live project and full snapshots stay local (they hold
+# local data paths); the diffs, reports and session.json are committed.
+tools/pbipgen/recordings/*/work/
+tools/pbipgen/recordings/*/*/project/

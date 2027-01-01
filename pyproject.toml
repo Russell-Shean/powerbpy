@@ -61,8 +61,9 @@ docs = { script = "sphinx-build clean && sphinx-build -b html docs/ build/" }
 minversion = "8.0"
 addopts = "-rfEX -q --strict-markers -m 'not desktop and not service'"
 testpaths = ["tests"]
-# tests/ holds shared helpers (pbi_checks, scenarios); src/ holds test_script_prod.py
-pythonpath = ["tests", "src"]
+# tests/ holds shared helpers (pbi_checks, scenarios); src/ holds test_script_prod.py;
+# "." makes the developer tools importable (tools.pbipgen)
+pythonpath = ["tests", "src", "."]
 markers = [
   "unit: fast tests of a single class or function",
   "integration: build real dashboards and check the generated files",

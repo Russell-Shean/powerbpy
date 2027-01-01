@@ -718,6 +718,8 @@ started.
 
 ### Deferred: tooling to turn dashboard diffs into functions (no AI in the loop)
 
+*(2027-01-01: replaced by Part 6, which records the decisions.)*
+
 Goal: record a feature once or twice in Desktop and have tools produce the
 powerbpy function, its tests and its docs.
 1. **Normalising diff** (`pbip-diff`): compare two .pbip folders structurally.
@@ -749,6 +751,71 @@ powerbpy function, its tests and its docs.
    waits for one change and a save, and stores `examples/<feature>/{before,after,after2}`.
 Suggested order: 1 with the generic property layer (37, done), then 8 + 2, then
 3 checked by 4 and verified by 7, and 5 once 40 is done.
+
+
+## Part 6: pbipgen, turning Desktop changes into powerbpy functions (decided 2027-01-01)
+
+A developer tool (not shipped in the wheel) in `tools/pbipgen/`. Its job: record a
+feature made in Power BI Desktop, compare the saved project files, and generate
+the powerbpy code and tests, with no AI in the loop.
+
+### Decisions (interview of 2027-01-01)
+| Topic | Decision |
+|---|---|
+| Targets | All of them eventually. First: new visual types (starting with a **line chart**) and settings on existing visuals; then page-level features and model changes |
+| Users | Developer tool for the maintainer only |
+| Output | Full method + docstring + tests, reviewed as a pull request |
+| Recordings | Saved, closed project snapshots: the tool compares the JSON/TMDL files, not screens. It asks for as many recordings as it needs to classify every value |
+| Baseline | A powerbpy-built dashboard |
+| Storage | `tools/pbipgen/recordings/<feature>/`. *Changed 2027-01-01:* full project snapshots (`NN-<label>/project/`) and `work/` stay local (git-ignored), because they contain the local CSV path (with the Windows user name) and can be re-recorded; with one or two development computers, committing them isn't worth it. The diffs (`changes.patch.json`, `changes.txt`, `report.html`), `session.json` and the noise list are committed, with the home folder written as `~`. Options considered for the path: a placeholder in snapshots, a fixed data folder, a Power Query data-folder parameter (a possible powerbpy feature later), accepting it |
+| Noise | Learned from **no-op saves** (open in Desktop, save, change nothing). Every finding is added to a generated running list (`tools/pbipgen/noise/learned.json` + `LEARNED.md`). That list later becomes an editable rules file, then built-in rules |
+| Diff output | Readable change list, git diff driver (textconv), RFC 6902 JSON patch, HTML report (with screenshots when taken) |
+| TMDL | Parsed from the start, so model changes are recognised and Desktop's TMDL rewrites are normalised |
+| API style | C: generated shared setters (`set_legend`, `set_data_labels`, ...) as the engine, plus thin `add_<visual>()` wrappers |
+| Naming | A maintained mapping file (`names.yaml`, e.g. `categoryAxis.titleText -> x_axis_title`); the tool proposes names for unmapped properties |
+| Unknown properties | Kept as raw JSON defaults in the generated code and listed in the PR |
+| Merge checks | All four: round-trip against the recording; schemas + unit/snapshot tests; Desktop render in CI; opens in Desktop and survives a save with only known noise |
+| Running | Both: local command for the Desktop steps; CI regenerates and checks when recordings/specs change |
+| Source of truth | Specs + hooks: generated files are never edited by hand (CI fails if stale); custom logic lives in hand-written hook files the generator never touches |
+| Existing visuals | Moved to generated code gradually, once each passes the round-trip and Desktop checks; public names kept through the wrappers |
+
+### How a recording session works
+1. `00-baseline`: powerbpy builds a small dashboard (data + an empty page).
+2. `01-noop`: Desktop opens it, refreshes, saves and closes with no change. The
+   difference from `00` is Desktop's noise. It is added to the running list.
+3. `02-<label>`, `03-<label>` ...: you make one change in Desktop and save. The
+   tool takes a screenshot, closes Desktop and diffs against the previous
+   snapshot. Both sides are now Desktop-saved, so the diff is the feature
+   itself.
+4. (Phase 2) The classifier compares the variations. Values that differ become
+   parameters, values that stay the same become the template, and anything it
+   can't classify prompts another recording.
+
+### Phases
+- [x] **Phase 1: recorder + normalising diff** (2027-01-01, `tools/pbipgen/`,
+  `tests/unit/test_pbipgen.py`). Includes:
+  - a TMDL parser that normalises the quoting Desktop changes
+  - a project loader and a structural diff with JSON pointers
+  - noise learned from no-op saves, kept in `noise/learned.json` and
+    `LEARNED.md`
+  - a change list, RFC 6902 patches and an HTML report
+  - a `textconv` diff driver and `install-diff-driver`
+  - `record <feature> new | noop | <label>`, which waits for Desktop to close
+  Not yet tried with real Desktop saves; the first real noop will fill the
+  noise list. Screenshots are only added by hand (`--screenshot`).
+- [ ] **Phase 2: classifier + specs**: compare 2+ variations; type the values
+  (colour, number, text, column reference, boolean); ask for more recordings
+  when values are ambiguous; write a YAML spec; `names.yaml` with proposed names.
+- [ ] **Phase 3: generator**: setters on `_Visual` built on `_pbi_json`;
+  `add_<visual>` wrappers; hooks in `_custom/`; unknown properties kept as raw
+  defaults; generated unit/snapshot tests; "do not edit" headers.
+- [ ] **Phase 4: verification**: round-trip (generated output == recording
+  after removing learned noise); schema checks; Desktop CI render; no-op save of
+  the generated output shows only known noise; CI job that regenerates and fails
+  if the generated code is stale.
+- [ ] **Phase 5: features**: line chart, then legend / data labels / axes
+  setters; then move the existing visuals over; then page-level and model
+  features.
 
 ## Part 4: The committed `test_dashboard/` sample
 
