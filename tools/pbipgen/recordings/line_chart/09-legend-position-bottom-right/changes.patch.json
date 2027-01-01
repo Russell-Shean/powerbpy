@@ -1,0 +1,23 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json": [
+    {
+      "op": "add",
+      "path": "/visual/objects",
+      "value": {
+        "legend": [
+          {
+            "properties": {
+              "position": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'BottomRight'"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

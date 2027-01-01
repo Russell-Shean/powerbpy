@@ -222,6 +222,8 @@ class _Page:
                        width,
                        y_axis_var_aggregation_type="Sum",
                        series_var=None,
+                       show_legend=None,
+                       legend_position=None,
                        visual_title=None,
                        x_axis_title=None,
                        y_axis_title=None,
@@ -261,6 +263,12 @@ class _Page:
             How to summarize the y axis column. Defaults to "Sum". Options: "Sum", "Avg" (or "Average"), "Count", "Min", "Max", "CountNonNull", "Median", "StandardDeviation", "Variance".
         series_var : str
             Optional column name from data_source for the Legend well: one line per value of this column.
+        show_legend : bool
+            Show or hide the legend. By default Power BI shows it when there is a series_var.
+        legend_position : str
+            Where the legend goes: "Top" (top left, the default), "TopCenter", "TopRight", "Bottom", "BottomCenter",
+            "BottomRight", "Left", "LeftCenter", "Right" or "RightCenter". For more legend settings, call
+            set_legend() on the returned chart.
         visual_title : str
             The title above the chart.
         x_axis_title : str
@@ -285,7 +293,7 @@ class _Page:
         The new chart (a _Chart).
         '''
 
-        return self.add_chart(visual_id=visual_id,
+        chart = self.add_chart(visual_id=visual_id,
                               chart_type="lineChart",
                               data_source=data_source,
                               x_axis_var=x_axis_var,
@@ -305,6 +313,7 @@ class _Page:
                               z_position=z_position,
                               parent_group_id=parent_group_id,
                               alt_text=alt_text)
+        return chart.set_legend(show=show_legend, position=legend_position)
 
     # pylint: disable=too-many-arguments
     def add_text_box(self,

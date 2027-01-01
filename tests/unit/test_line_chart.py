@@ -82,3 +82,46 @@ def test_line_chart_options(data_page, visual_json):
     assert data["visual"]["query"]["queryState"]["Y"]["projections"][0]["field"]["Aggregation"]["Function"] == 1
     with pytest.raises(ValueError):
         data_page.add_line_chart(**{**ARGS, "visual_id": "bad"}, y_axis_var_aggregation_type="Mode")
+
+
+def test_legend_position_matches_desktop(data_page, visual_json):
+    # Step 09 changed Format visual > Legend > Position from Top Left to Bottom Right.
+    ours = visual_json(data_page.add_line_chart(**ARGS, series_var="Starting Size",
+                                                legend_position="BottomRight"))["visual"]
+    theirs = desktop_visual("03-add-line-chart", "05-y-axis-sum", "07-legend-field",
+                            "09-legend-position-bottom-right")["visual"]
+    assert ours["objects"]["legend"] == theirs["objects"]["legend"]
+
+
+def test_no_legend_object_unless_asked(data_page, visual_json):
+    assert "legend" not in visual_json(data_page.add_line_chart(**ARGS))["visual"]["objects"]
+
+
+def test_set_legend_merges_and_encodes(data_page, visual_json):
+    chart = data_page.add_line_chart(**ARGS, series_var="Starting Size", legend_position="Top")
+    assert chart.set_legend(show=True, font_size=12, font_color="#252423", title_text="Size",
+                            bold=True) is chart
+    chart.set_legend(position="RightCenter")
+    properties = visual_json(chart)["visual"]["objects"]["legend"][0]["properties"]
+    values = {key: value["expr"]["Literal"]["Value"] for key, value in properties.items() if "expr" in value}
+    assert values == {"position": "'RightCenter'", "show": "true", "fontSize": "12D",
+                      "titleText": "'Size'", "bold": "true"}
+    assert properties["labelColor"]["solid"]["color"]["expr"]["Literal"]["Value"] == "'#252423'"
+    assert len(visual_json(chart)["visual"]["objects"]["legend"]) == 1
+
+
+@pytest.mark.parametrize("bad", [{"position": "Middle"}, {"font_size": 7}, {"font_size": True},
+                                 {"font_color": "red"}, {"show": "yes"}, {"italic": 1}])
+def test_set_legend_rejects_bad_values(data_page, bad):
+    chart = data_page.add_line_chart(**ARGS)
+    with pytest.raises(ValueError):
+        chart.set_legend(**bad)
+
+
+def test_update_object_keeps_selected_entries(data_page):
+    chart = data_page.add_line_chart(**ARGS)
+    chart.set_object("dataPoint", {"showAllDataPoints": True}, selector={"metadata": "x"})
+    chart.update_object("dataPoint", {"fill": "#000000"})
+    entries = chart.visual_json["visual"]["objects"]["dataPoint"]
+    assert [("selector" in entry, sorted(entry["properties"])) for entry in entries] == [
+        (False, ["fill"]), (True, ["showAllDataPoints"])]

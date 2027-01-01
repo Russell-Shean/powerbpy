@@ -5,13 +5,22 @@
 
 
 
+from powerbpy._helpers import check_color
 from powerbpy._pbi_json import (
     AGGREGATION_FUNCTIONS,
     aggregation,
     column_projection,
     projection,
+    solid_color,
 )
 from powerbpy.visual import _Visual
+
+# Legend positions, from Microsoft's report theme schema (reportThemeSchema-2.161,
+# legend.position) and checked in Desktop (tools/pbipgen/recordings/line_chart,
+# step 09 wrote 'BottomRight'). "Top" is top left, Desktop's default; "Left" is
+# left top; "Right" is right top; "Bottom" is bottom left.
+LEGEND_POSITIONS = ("Top", "TopCenter", "TopRight", "Bottom", "BottomCenter", "BottomRight",
+                    "Left", "LeftCenter", "Right", "RightCenter")
 
 
 class _Chart(_Visual):
@@ -129,3 +138,64 @@ class _Chart(_Visual):
 
         # Write out the new json
         self._save()
+
+    # pylint: disable=too-many-arguments
+    def set_legend(self, *,
+                   show=None,
+                   position=None,
+                   show_title=None,
+                   title_text=None,
+                   font_size=None,
+                   font_color=None,
+                   bold=None,
+                   italic=None,
+                   underline=None):
+        '''Format the chart's legend (Format visual > Visual > Legend in Power BI Desktop)
+
+        Only the settings you pass are written; the rest keep their current
+        values (Power BI's defaults, unless set before). The legend lists the
+        values of the chart's Legend field (``series_var``).
+
+        Parameters
+        ----------
+        show : bool
+            Show or hide the legend.
+        position : str
+            Where the legend goes: "Top" (top left, the default), "TopCenter", "TopRight",
+            "Bottom" (bottom left), "BottomCenter", "BottomRight", "Left" (left top),
+            "LeftCenter", "Right" (right top) or "RightCenter".
+        show_title : bool
+            Show the legend's title.
+        title_text : str
+            The legend's title. Defaults to the Legend field's name.
+        font_size : int
+            Text size in points, 8 to 60.
+        font_color : str
+            Text color as a hex code, for example "#252423".
+        bold, italic, underline : bool
+            Text style.
+
+        Returns
+        -------
+        The chart, so calls can be chained.
+        '''
+        if position is not None and position not in LEGEND_POSITIONS:
+            raise ValueError(f"position must be one of {', '.join(LEGEND_POSITIONS)}, not {position!r}")
+        if font_size is not None and (isinstance(font_size, bool) or not isinstance(font_size, (int, float))
+                                      or not 8 <= font_size <= 60):
+            raise ValueError(f"font_size must be a number from 8 to 60, not {font_size!r}")
+        check_color("font_color", font_color)
+        for name, value in (("show", show), ("show_title", show_title), ("bold", bold),
+                            ("italic", italic), ("underline", underline)):
+            if value is not None and not isinstance(value, bool):
+                raise ValueError(f"{name} must be True or False, not {value!r}")
+
+        properties = {"show": show, "position": position, "showTitle": show_title,
+                      "titleText": title_text, "fontSize": font_size,
+                      "labelColor": None if font_color is None else solid_color(font_color),
+                      "bold": bold, "italic": italic, "underline": underline}
+        properties = {key: value for key, value in properties.items() if value is not None}
+        if properties:
+            self.update_object("legend", properties)
+            self._rewrite()
+        return self

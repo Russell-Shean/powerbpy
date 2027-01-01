@@ -179,6 +179,21 @@ class _Visual:
             objects[name] = [entry]
         return entry
 
+    def update_object(self, name, properties, *, container=False):
+        """Add or change properties of a formatting object, keeping the ones already set.
+
+        Like ``set_object()`` for the object's entry without a selector, but
+        merges: properties not named here stay as they are. Returns the entry.
+        """
+        objects = self.visual_json["visual"]["visualContainerObjects" if container else "objects"]
+        entries = objects.setdefault(name, [])
+        entry = next((item for item in entries if "selector" not in item), None)
+        if entry is None:
+            entry = {"properties": {}}
+            entries.insert(0, entry)
+        entry["properties"].update(object_entry(properties)["properties"])
+        return entry
+
     def set_query(self, roles, *, sort_definition=None):
         """Set the fields the visual shows: ``roles`` maps each well (``"Category"``,
         ``"Y"``, ``"Values"`` ...) to a list of projections (see ``_pbi_json.projection``)."""
@@ -197,5 +212,9 @@ class _Visual:
         if os.path.isdir(self.new_visual_folder):
             raise ValueError('A visual with that visual_id already exists! Try using a different visual_id')
         os.makedirs(self.new_visual_folder)
+        self._rewrite()
+
+    def _rewrite(self):
+        """Write visual.json again after a change (used by setters such as set_legend())."""
         with open(self.visual_json_path, "w", encoding="utf-8") as file:
             json.dump(self.visual_json, file, indent=2)
