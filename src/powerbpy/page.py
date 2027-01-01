@@ -226,6 +226,7 @@ class _Page:
                        legend_position=None,
                        show_markers=None,
                        show_data_labels=None,
+                       line_width=None,
                        visual_title=None,
                        x_axis_title=None,
                        y_axis_title=None,
@@ -277,6 +278,9 @@ class _Page:
         show_data_labels : bool
             Write each data point's value next to it. Power BI hides them by default. For their position and text,
             call set_data_labels() on the returned chart.
+        line_width : int or float
+            Width of the lines in pixels. For dashed, smooth or step lines and line colors, call set_lines() on the
+            returned chart.
         visual_title : str
             The title above the chart.
         x_axis_title : str
@@ -323,7 +327,8 @@ class _Page:
                               alt_text=alt_text)
         return (chart.set_legend(show=show_legend, position=legend_position)
                 .set_markers(show=show_markers)
-                .set_data_labels(show=show_data_labels))
+                .set_data_labels(show=show_data_labels)
+                .set_lines(width=line_width))
 
     # pylint: disable=too-many-arguments
     def add_text_box(self,

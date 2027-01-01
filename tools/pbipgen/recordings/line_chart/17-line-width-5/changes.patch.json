@@ -1,0 +1,15 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json": [
+    {
+      "op": "add",
+      "path": "/visual/objects/lineStyles/0/properties/strokeWidth",
+      "value": {
+        "expr": {
+          "Literal": {
+            "Value": "5D"
+          }
+        }
+      }
+    }
+  ]
+}

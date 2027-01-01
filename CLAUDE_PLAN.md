@@ -873,6 +873,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 13-data-labels-on | Format visual > Data labels on | `objects.labels[0].properties.show = true` |
 | 14-noop | automatic no-op save | 0 changes |
 | 15-data-labels-thousands | Data labels > Value > Display units = Thousands; Data labels > Minimum offset Auto to 0 | `labelDisplayUnits = 1000D`, `minimumOffset = 0D`, and `optimizeLabelDisplay = false` ("Auto" offset = optimize on; the UI can't set it back to Auto). **Whole numbers are written with `D` too**, like other numbers |
+| 16-noop | automatic no-op save | 0 changes |
+| 17-line-width-5 | Lines > Width = 5 | `lineStyles.strokeWidth = 5D`, merged into the lineStyles entry that already held showMarker |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -915,7 +917,10 @@ parameters from constants):
    (shape rotation angle). Desktop's UI labels sections differently from the
    schema's property names; finding a setting through the Format pane's
    search box works best when giving instructions.
-5. `line-width-1` / `line-width-5` and `line-style-dashed` (Format > Lines).
+5. [x] `line-width-5` (step 17). Style, interpolation, color and shade area
+   come from the schema (lineStyle solid/dashed/dotted, lineChartType
+   linear/smooth/step, strokeColor, areaShow). Per-series line settings (with
+   a selector) are not covered yet.
 6. `secondary-y`: Sales Last 180 Days on the secondary Y axis
    (`lineChart` vs `lineClusteredColumnComboChart`?).
 7. `x-axis-title-off`, `y-axis-range-0-5000`.
@@ -952,7 +957,11 @@ Done (2027-01-01):
   minimum_offset, font_size, color, bold, italic, underline)` and
   `add_line_chart(show_data_labels=)`. Display units by name (Auto, None,
   Thousands ... Trillions); minimum_offset also writes
-  optimizeLabelDisplay = false, as Desktop does. Step 15 is matched exactly. Checked against step
+  optimizeLabelDisplay = false, as Desktop does. Step 15 is matched exactly.
+- [x] `chart.set_lines(width, style, interpolation, color, shade_area)` and
+  `add_line_chart(line_width=)`. Width is matched against step 17; only line,
+  area and line/column combo charts accept it (shared check with
+  set_markers). Checked against step
   13. `test_whole_recorded_chart_matches_desktop` builds everything recorded
   so far in one `add_line_chart()` call and compares with Desktop's saved
   visual: the query and every formatting object match (only the axis titles

@@ -5,7 +5,8 @@ in Desktop (Name on the axis; the sales column landed in the Legend well),
 step 05 moved the sales column to the Y well with Sum, step 07 put
 Starting Size in the Legend well, step 09 moved the legend to Bottom Right,
 step 11 turned markers on, step 13 turned data labels on, and step 15 set
-their display units to Thousands and their minimum offset to 0. Replaying the committed
+their display units to Thousands and their minimum offset to 0, and step 17
+set the line width to 5. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -216,3 +217,35 @@ def test_decimal_places_are_written_like_other_numbers(data_page, visual_json):
 def test_set_data_labels_rejects_bad_numbers(data_page, bad):
     with pytest.raises(ValueError):
         data_page.add_line_chart(**ARGS).set_data_labels(**bad)
+
+
+def test_line_width_matches_desktop(data_page, visual_json):
+    # Step 17: Lines > Width = 5, merged into the lineStyles entry that holds showMarker.
+    chart = data_page.add_line_chart(**ARGS, show_markers=True, line_width=5)
+    theirs = desktop_visual(*ALL_STEPS, "15-data-labels-thousands", "17-line-width-5")["visual"]["objects"]
+    assert visual_json(chart)["visual"]["objects"]["lineStyles"] == theirs["lineStyles"]
+
+
+def test_set_lines_options(data_page, visual_json):
+    chart = data_page.add_line_chart(**ARGS).set_lines(width=2.5, style="dashed", interpolation="smooth",
+                                                      color="#118DFF", shade_area=True)
+    properties = visual_json(chart)["visual"]["objects"]["lineStyles"][0]["properties"]
+    assert {key: value["expr"]["Literal"]["Value"] for key, value in properties.items() if "expr" in value} == {
+        "strokeWidth": "2.5D", "lineStyle": "'dashed'", "lineChartType": "'smooth'", "areaShow": "true"}
+    assert properties["strokeColor"]["solid"]["color"]["expr"]["Literal"]["Value"] == "'#118DFF'"
+
+
+@pytest.mark.parametrize("bad", [{"width": 0}, {"width": "5"}, {"style": "custom"}, {"interpolation": "curved"},
+                                 {"color": "#GGGGGG"}, {"shade_area": "yes"}])
+def test_set_lines_rejects_bad_values(data_page, bad):
+    with pytest.raises(ValueError):
+        data_page.add_line_chart(**ARGS).set_lines(**bad)
+
+
+def test_lines_need_a_line_or_area_chart(data_page):
+    bar_chart = data_page.add_chart(visual_id="bar", chart_type="barChart", data_source="sales_final_dataset",
+                              x_axis_title="Name", y_axis_title="Sales", x_axis_var="Name",
+                              y_axis_var="Sales First 180 Days", y_axis_var_aggregation_type="Sum",
+                              x_position=0, y_position=0, height=200, width=200)
+    with pytest.raises(ValueError, match="Lines can only be set"):
+        bar_chart.set_lines(width=3)

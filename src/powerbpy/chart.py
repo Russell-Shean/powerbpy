@@ -34,6 +34,10 @@ LABEL_POSITIONS = ("Auto", "Above", "Under", "InsideEnd", "OutsideEnd", "InsideC
 # report theme schema). Recorded: Thousands is written as 1000D (line_chart step 15).
 DISPLAY_UNITS = {"Auto": 0, "None": 1, "Thousands": 1000, "Millions": 1000000,
                  "Billions": 1000000000, "Trillions": 1000000000000}
+# Line settings, also in lineStyles (recorded: Width 5 is written as
+# lineStyles.strokeWidth = 5D, line_chart step 17). Choices from the report theme schema.
+LINE_STYLES = ("solid", "dashed", "dotted")
+LINE_INTERPOLATIONS = ("linear", "smooth", "step")
 LINE_STYLE_CHART_TYPES = ("lineChart", "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart",
                           "lineStackedColumnComboChart", "lineClusteredColumnComboChart")
 
@@ -226,9 +230,7 @@ class _Chart(_Visual):
         -------
         The chart, so calls can be chained.
         '''
-        chart_type = self.visual_json["visual"]["visualType"]
-        if chart_type not in LINE_STYLE_CHART_TYPES:
-            raise ValueError(f"Markers can only be set on {', '.join(LINE_STYLE_CHART_TYPES)} charts, not {chart_type}")
+        self._check_line_style_chart("Markers")
         _check_bools(show=show)
         if shape is not None and shape not in MARKER_SHAPES:
             raise ValueError(f"shape must be one of {', '.join(MARKER_SHAPES)}, not {shape!r}")
@@ -305,6 +307,47 @@ class _Chart(_Visual):
             "fontSize": font_size,
             "color": None if color is None else solid_color(color),
             "bold": bold, "italic": italic, "underline": underline})
+
+    def set_lines(self, *, width=None, style=None, interpolation=None, color=None, shade_area=None):
+        '''Format the lines of a line or area chart (Format visual > Visual > Lines)
+
+        Only the settings you pass are written; the rest keep their current values.
+        Settings apply to every line (series) in the chart.
+
+        Parameters
+        ----------
+        width : int or float
+            Line width in pixels (greater than 0).
+        style : str
+            "solid" (the default), "dashed" or "dotted".
+        interpolation : str
+            How points are joined: "linear" (straight lines, the default), "smooth" (curves) or "step".
+        color : str
+            Line color as a hex code, for example "#118DFF". By default each line takes a theme color.
+        shade_area : bool
+            Fill the area under the line.
+
+        Returns
+        -------
+        The chart, so calls can be chained.
+        '''
+        self._check_line_style_chart("Lines")
+        _check_bools(shade_area=shade_area)
+        if width is not None and (isinstance(width, bool) or not isinstance(width, (int, float)) or width <= 0):
+            raise ValueError(f"width must be a number greater than 0, not {width!r}")
+        if style is not None and style not in LINE_STYLES:
+            raise ValueError(f"style must be one of {', '.join(LINE_STYLES)}, not {style!r}")
+        if interpolation is not None and interpolation not in LINE_INTERPOLATIONS:
+            raise ValueError(f"interpolation must be one of {', '.join(LINE_INTERPOLATIONS)}, not {interpolation!r}")
+        check_color("color", color)
+        return self._update("lineStyles", {
+            "strokeWidth": width, "lineStyle": style, "lineChartType": interpolation,
+            "strokeColor": None if color is None else solid_color(color), "areaShow": shade_area})
+
+    def _check_line_style_chart(self, what):
+        chart_type = self.visual_json["visual"]["visualType"]
+        if chart_type not in LINE_STYLE_CHART_TYPES:
+            raise ValueError(f"{what} can only be set on {', '.join(LINE_STYLE_CHART_TYPES)} charts, not {chart_type}")
 
     def _update(self, name, properties):
         """Merge the properties that aren't None into a formatting object and rewrite visual.json."""
