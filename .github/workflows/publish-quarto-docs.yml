@@ -1,7 +1,12 @@
 # Builds the documentation site. Only pushes to main, published releases and
 # manual runs on main publish it to the live site (the gh-pages branch, served
-# at russellshean.com/powerbpy). Pull requests and dev-* branches only build
-# it, so a broken build shows up without touching the live site.
+# at russellshean.com/powerbpy). Pull requests and dev-* branches build it and
+# deploy a preview to Cloudflare Pages instead (project "powerbpy-docs"):
+#   pull request N  ->  https://pr-N.powerbpy-docs.pages.dev (linked in a PR comment)
+#   branch dev-x    ->  https://dev-x.powerbpy-docs.pages.dev
+# The preview needs two repository secrets, CLOUDFLARE_API_TOKEN (an API token
+# with the "Cloudflare Pages: Edit" permission) and CLOUDFLARE_ACCOUNT_ID. Without
+# them (for example on pull requests from forks) the preview step is skipped.
 name: Build and publish quartodoc site
 
 on:
@@ -25,6 +30,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write   # to comment the preview link on pull requests
+    env:
+      IS_LIVE: ${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
+      HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+      PREVIEW_BRANCH: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -75,11 +85,41 @@ jobs:
 
 
       - name: Render only (pull requests and dev branches)
-        if: ${{ !(github.event_name == 'release' || github.ref == 'refs/heads/main') }}
+        if: ${{ env.IS_LIVE != 'true' }}
         run: quarto render ./docs
 
+      - name: Create the Cloudflare Pages project if it doesn't exist
+        if: ${{ env.IS_LIVE != 'true' && env.HAS_CLOUDFLARE == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if ! npx --yes wrangler@4 pages project list | grep -q "powerbpy-docs"; then
+            npx --yes wrangler@4 pages project create powerbpy-docs --production-branch=main
+          fi
+
+      - name: Deploy the preview to Cloudflare Pages
+        id: preview
+        if: ${{ env.IS_LIVE != 'true' && env.HAS_CLOUDFLARE == 'true' }}
+        uses: cloudflare/wrangler-action@v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy docs/docs --project-name=powerbpy-docs --branch=${{ env.PREVIEW_BRANCH }} --commit-dirty=true
+
+      - name: Link the preview on the pull request
+        if: ${{ github.event_name == 'pull_request' && steps.preview.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALIAS_URL: ${{ steps.preview.outputs.pages-deployment-alias-url }}
+          DEPLOY_URL: ${{ steps.preview.outputs.deployment-url }}
+        run: |
+          body="Docs preview for ${GITHUB_SHA::7}: ${ALIAS_URL:-$DEPLOY_URL}
+          (this exact build: $DEPLOY_URL)"
+          gh pr comment ${{ github.event.number }} --repo "$GITHUB_REPOSITORY" --body "$body" --edit-last --create-if-none
+
       - name: Publish to the live site (main and releases)
-        if: ${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
+        if: ${{ env.IS_LIVE == 'true' }}
         run: quarto publish gh-pages ./docs --no-browser --no-prompt
 
  

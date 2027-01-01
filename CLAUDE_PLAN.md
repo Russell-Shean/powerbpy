@@ -701,7 +701,7 @@ started.
   generated in CI but committed. The workflow also publishes from pull
   requests and `dev-*` branches.
 
-- [ ] **42. A staging copy of the docs site (decision needed).** Goal: see how a
+- [ ] **42. A staging copy of the docs site.** *(2027-01-01: option 3 chosen, with Cloudflare Pages. The workflow deploys PR builds to `pr-N.powerbpy-docs.pages.dev` and `dev-*` branches to `<branch>.powerbpy-docs.pages.dev`, and comments the link on the PR. Waiting for the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets; until they exist the preview steps are skipped. No Cloudflare token was found in this repo, its environments, the user's other repos, or on this machine.)* Goal: see how a
   pull request or `dev-*` push renders without touching the live site.
   | Option | How | Pros | Cons |
   |---|---|---|---|
