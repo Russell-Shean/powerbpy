@@ -2,8 +2,9 @@
 
 The recording is tools/pbipgen/recordings/line_chart: step 03 added a line chart
 in Desktop (Name on the axis; the sales column landed in the Legend well),
-step 05 moved the sales column to the Y well with Sum, and step 07 put
-Starting Size in the Legend well. Replaying the committed
+step 05 moved the sales column to the Y well with Sum, step 07 put
+Starting Size in the Legend well, step 09 moved the legend to Bottom Right,
+and step 11 turned markers on. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -125,3 +126,37 @@ def test_update_object_keeps_selected_entries(data_page):
     entries = chart.visual_json["visual"]["objects"]["dataPoint"]
     assert [("selector" in entry, sorted(entry["properties"])) for entry in entries] == [
         (False, ["fill"]), (True, ["showAllDataPoints"])]
+
+
+def test_markers_match_desktop(data_page, visual_json):
+    # Step 11 turned Format visual > Markers on; Desktop wrote lineStyles.showMarker.
+    ours = visual_json(data_page.add_line_chart(**ARGS, series_var="Starting Size",
+                                                legend_position="BottomRight", show_markers=True))["visual"]
+    theirs = desktop_visual("03-add-line-chart", "05-y-axis-sum", "07-legend-field",
+                            "09-legend-position-bottom-right", "11-markers-on")["visual"]
+    assert ours["objects"]["lineStyles"] == theirs["objects"]["lineStyles"]
+    assert ours["objects"]["legend"] == theirs["objects"]["legend"]
+
+
+def test_set_markers_options(data_page, visual_json):
+    chart = data_page.add_line_chart(**ARGS).set_markers(show=True, shape="diamond", size=6, color="#118DFF")
+    properties = visual_json(chart)["visual"]["objects"]["lineStyles"][0]["properties"]
+    assert {key: value["expr"]["Literal"]["Value"] for key, value in properties.items() if "expr" in value} == {
+        "showMarker": "true", "markerShape": "'diamond'", "markerSize": "6D"}
+    assert properties["markerColor"]["solid"]["color"]["expr"]["Literal"]["Value"] == "'#118DFF'"
+    assert "lineStyles" not in visual_json(data_page.add_line_chart(**{**ARGS, "visual_id": "plain"}))["visual"]["objects"]
+
+
+@pytest.mark.parametrize("bad", [{"show": "on"}, {"shape": "star"}, {"size": 0}, {"size": True}, {"color": "blue"}])
+def test_set_markers_rejects_bad_values(data_page, bad):
+    with pytest.raises(ValueError):
+        data_page.add_line_chart(**ARGS).set_markers(**bad)
+
+
+def test_markers_need_a_line_or_area_chart(data_page):
+    column_chart = data_page.add_chart(visual_id="col", chart_type="columnChart", data_source="sales_final_dataset",
+                                       x_axis_title="Name", y_axis_title="Sales", x_axis_var="Name",
+                                       y_axis_var="Sales First 180 Days", y_axis_var_aggregation_type="Sum",
+                                       x_position=0, y_position=0, height=200, width=200)
+    with pytest.raises(ValueError, match="lineChart"):
+        column_chart.set_markers(show=True)

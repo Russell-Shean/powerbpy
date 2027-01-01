@@ -1,0 +1,2 @@
+baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json
+  + /visual/objects/lineStyles = [{"properties": {"showMarker": {"expr": {"Literal": {"Value": "true"}}}}}]

@@ -867,6 +867,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 07-legend-field | Starting Size in the Legend well | only a `Series` projection (same JSON as `series_var`) and a Categorical filter; the sort is unchanged |
 | 08-noop | automatic no-op save | 0 changes |
 | 09-legend-position-bottom-right | Legend position from Top Left (default) to Bottom Right | only `objects.legend[0].properties.position = 'BottomRight'`: Desktop writes just the changed property |
+| 10-noop | automatic no-op save | 0 changes |
+| 11-markers-on | Format visual > Markers on | `objects.lineStyles[0].properties.showMarker = true`: markers are in **lineStyles**, not the `markers` object (which only has marker border, rotation and transparency) |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -896,7 +898,11 @@ parameters from constants):
 1. [x] `legend-field` (step 07): confirms `series_var`.
 2. [x] `legend-position-bottom-right` (step 09). A second value isn't needed:
    Microsoft's report theme schema lists all the values (below).
-3. `markers-on`, then `marker-size-5` / `marker-size-8` (Format > Markers).
+3. [x] `markers-on` (step 11). `lineStyles` also holds markerShape,
+   markerSize, markerColor and the line settings (strokeWidth, lineStyle
+   solid/dashed/dotted, lineChartType linear/smooth/step, strokeColor,
+   areaShow). Only lineChart, the area charts and the two line/column combo
+   charts have it.
 4. `data-labels-on`, then `data-labels-color`.
 5. `line-width-1` / `line-width-5` and `line-style-dashed` (Format > Lines).
 6. `secondary-y`: Sales Last 180 Days on the secondary Y axis
@@ -927,6 +933,10 @@ Done (2027-01-01):
   `tests/unit/test_line_chart.py` checks the position against step 09.
 - [x] `_Visual.update_object()` (merge into an object) and `_Visual._rewrite()`
   (write visual.json again after a setter).
+- [x] `chart.set_markers(show, shape, size, color)` (lineStyles) and
+  `add_line_chart(show_markers=)`. It refuses chart types without lineStyles.
+  showMarker is checked against step 11; shape, size and color follow the
+  schema and the JSON shape already recorded for legend values.
 
 From these: the shared setters (`set_legend`, `set_markers`,
 `set_data_labels`, `set_lines`), written by hand on `_Visual`/`_Chart` with

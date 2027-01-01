@@ -98,6 +98,26 @@
       "time": "2027-01-01T23:41:03",
       "changes": 1,
       "noise": 0
+    },
+    {
+      "number": 10,
+      "folder": "10-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-01T23:46:34",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 11,
+      "folder": "11-markers-on",
+      "kind": "change",
+      "note": "Format visual > Visual > Markers turned on; nothing else changed",
+      "time": "2027-01-01T23:48:07",
+      "changes": 1,
+      "noise": 0
     }
   ]
 }

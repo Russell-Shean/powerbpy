@@ -22,6 +22,13 @@ from powerbpy.visual import _Visual
 LEGEND_POSITIONS = ("Top", "TopCenter", "TopRight", "Bottom", "BottomCenter", "BottomRight",
                     "Left", "LeftCenter", "Right", "RightCenter")
 
+# Markers live in the lineStyles object (recorded: Desktop wrote
+# lineStyles.showMarker = true, line_chart step 11). Shapes and the chart types
+# that have lineStyles are from the report theme schema (2.161).
+MARKER_SHAPES = ("circle", "square", "diamond", "triangle", "x", "shortDash", "longDash", "plus")
+LINE_STYLE_CHART_TYPES = ("lineChart", "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart",
+                          "lineStackedColumnComboChart", "lineClusteredColumnComboChart")
+
 
 class _Chart(_Visual):
     """A subset of the visual class, this class represents charts"""
@@ -185,17 +192,58 @@ class _Chart(_Visual):
                                       or not 8 <= font_size <= 60):
             raise ValueError(f"font_size must be a number from 8 to 60, not {font_size!r}")
         check_color("font_color", font_color)
-        for name, value in (("show", show), ("show_title", show_title), ("bold", bold),
-                            ("italic", italic), ("underline", underline)):
-            if value is not None and not isinstance(value, bool):
-                raise ValueError(f"{name} must be True or False, not {value!r}")
+        _check_bools(show=show, show_title=show_title, bold=bold, italic=italic, underline=underline)
 
         properties = {"show": show, "position": position, "showTitle": show_title,
                       "titleText": title_text, "fontSize": font_size,
                       "labelColor": None if font_color is None else solid_color(font_color),
                       "bold": bold, "italic": italic, "underline": underline}
+        return self._update("legend", properties)
+
+    def set_markers(self, *, show=None, shape=None, size=None, color=None):
+        '''Format the data point markers of a line or area chart (Format visual > Visual > Markers)
+
+        Only the settings you pass are written; the rest keep their current values.
+
+        Parameters
+        ----------
+        show : bool
+            Show or hide markers on every data point. Power BI hides them by default.
+        shape : str
+            "circle", "square", "diamond", "triangle", "x", "shortDash", "longDash" or "plus".
+        size : int or float
+            Marker size in pixels (greater than 0).
+        color : str
+            Marker color as a hex code, for example "#118DFF". By default markers match their line.
+
+        Returns
+        -------
+        The chart, so calls can be chained.
+        '''
+        chart_type = self.visual_json["visual"]["visualType"]
+        if chart_type not in LINE_STYLE_CHART_TYPES:
+            raise ValueError(f"Markers can only be set on {', '.join(LINE_STYLE_CHART_TYPES)} charts, not {chart_type}")
+        _check_bools(show=show)
+        if shape is not None and shape not in MARKER_SHAPES:
+            raise ValueError(f"shape must be one of {', '.join(MARKER_SHAPES)}, not {shape!r}")
+        if size is not None and (isinstance(size, bool) or not isinstance(size, (int, float)) or size <= 0):
+            raise ValueError(f"size must be a number greater than 0, not {size!r}")
+        check_color("color", color)
+        return self._update("lineStyles", {
+            "showMarker": show, "markerShape": shape, "markerSize": size,
+            "markerColor": None if color is None else solid_color(color)})
+
+    def _update(self, name, properties):
+        """Merge the properties that aren't None into a formatting object and rewrite visual.json."""
         properties = {key: value for key, value in properties.items() if value is not None}
         if properties:
-            self.update_object("legend", properties)
+            self.update_object(name, properties)
             self._rewrite()
         return self
+
+
+def _check_bools(**values):
+    """Raise ValueError unless each value is None, True or False."""
+    for name, value in values.items():
+        if value is not None and not isinstance(value, bool):
+            raise ValueError(f"{name} must be True or False, not {value!r}")
