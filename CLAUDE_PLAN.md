@@ -803,6 +803,31 @@ the powerbpy code and tests, with no AI in the loop.
   - `record <feature> new | noop | <label>`, which waits for Desktop to close
   Not yet tried with real Desktop saves; the first real noop will fill the
   noise list. Screenshots are only added by hand (`--screenshot`).
+- [x] **Phase 1b: automatic no-op saves** (2027-01-01, at the user's request: "the
+  no-op save should be done automatically every time"). `noop_save.ps1`:
+  - opens Desktop, waits until the engine has loaded the model, clicks Save,
+    waits for the files to stop changing, and closes only the Desktop it
+    started
+  - takes about 40 s
+  `record <feature> new` runs one after the baseline, and every change step
+  runs one first, so each change is compared with a project Desktop has just
+  saved (`--no-noop` skips it). The user only makes the actual changes.
+  `.pbi/localSettings.json` is skipped like `cache.abf`: it holds an encrypted,
+  per-user `securityBindingsSignature`, and Desktop's own .gitignore excludes
+  it.
+  First real no-op save of a powerbpy project (Desktop 2.161, line_chart/01-noop).
+  It made 12 changes, all in `noise/LEARNED.md`:
+  - report, page and pbism schema upgrades (report 3.5.0, page 2.2.0, pbism
+    4.2)
+  - compatibilityLevel 1567 to 1606
+  - removed: `PBIDesktopVersion`, `layoutOptimization`, empty page `objects`,
+    the empty `RegisteredResources` package, `datasetReference.byConnection:
+    null`
+  - added: `linguisticSchemaSyncVersion: 2`, `settings.useEnhancedTooltips:
+    false`
+  - `reportVersionAtImport` changed from "5.59" to an object
+  Writing these in Desktop's form (a later template update) would shrink the
+  noise, and keeps the template current (item 39).
 - [ ] **Phase 2: classifier + specs**: compare 2+ variations; type the values
   (colour, number, text, column reference, boolean); ask for more recordings
   when values are ambiguous; write a YAML spec; `names.yaml` with proposed names.

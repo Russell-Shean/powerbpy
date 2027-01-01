@@ -8,8 +8,10 @@ Keys are paths relative to the project folder, with forward slashes. Values are:
 - Other text files: a list of lines, without line endings.
 - Binary files: ``{"binary": True, "size": <bytes>}``.
 
-Desktop's data cache (``.pbi/cache.abf``) is skipped: it is data, not the
-project's definition, and it changes on every refresh.
+Desktop's data cache (``.pbi/cache.abf``) and per-user settings
+(``.pbi/localSettings.json``, which holds an encrypted, account-specific
+signature) are skipped, as Desktop's own .gitignore for PBIP projects does:
+they aren't part of the project's definition.
 """
 
 import json
@@ -18,7 +20,7 @@ import os
 from tools.pbipgen import tmdl
 
 JSON_SUFFIXES = (".json", ".pbir", ".pbism", ".pbip", ".platform")
-SKIPPED_FILES = ("cache.abf",)
+SKIPPED_FILES = ("cache.abf", "localSettings.json")
 
 
 def load_file(path):

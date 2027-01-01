@@ -1,0 +1,23 @@
+{
+  "feature": "line_chart",
+  "steps": [
+    {
+      "number": 0,
+      "folder": "00-baseline",
+      "kind": "baseline",
+      "note": "powerbpy baseline",
+      "time": "2027-01-01T22:54:57"
+    },
+    {
+      "number": 1,
+      "folder": "01-noop",
+      "kind": "noop",
+      "note": "",
+      "time": "2027-01-01T23:04:51",
+      "desktop": "WROTE 17 file(s)",
+      "learned_patterns": 12,
+      "changes": 0,
+      "noise": 12
+    }
+  ]
+}

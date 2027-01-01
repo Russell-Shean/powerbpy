@@ -35,6 +35,8 @@ RECORDINGS = os.path.join(HERE, "recordings")
 REPO = os.path.dirname(os.path.dirname(HERE))
 PROJECT_NAME = "baseline"
 NOOP = "noop"
+AUTO_NOOP_NOTE = "automatic no-op save"
+NOOP_SCRIPT = os.path.join(HERE, "noop_save.ps1")
 
 
 def build_default_baseline(path):
@@ -63,6 +65,28 @@ def wait_for_desktop(pbip_path, *, desktop=None, poll=2.0, start_timeout=180):
             time.sleep(poll)
         while _desktop_running():
             time.sleep(poll)
+
+
+def noop_save(pbip_path, *, desktop=None):
+    """Open *pbip_path* in Desktop, save it without changes and close it (noop_save.ps1).
+
+    Returns the script's last line: ``WROTE <n> file(s)`` or ``NOTHING WRITTEN``.
+    """
+    # pylint: disable=import-outside-toplevel
+    from powerbpy.dashboard import _find_power_bi_desktop
+
+    executable = _find_power_bi_desktop(desktop)
+    powershell = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                              "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+         "-File", NOOP_SCRIPT, "-PbipPath", os.path.abspath(pbip_path), "-PbiExe", executable],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"The no-op save failed: {result.stderr.strip() or result.stdout.strip()}")
+    lines = [line for line in result.stdout.splitlines() if line.strip()]
+    return lines[-1] if lines else ""
 
 
 def _desktop_running():
@@ -116,30 +140,48 @@ class Recording:
         self._save_session()
         return step
 
-    def new(self, build=build_default_baseline, note="powerbpy baseline"):
-        """Build the baseline into work/ and snapshot it as step 00."""
+    def new(self, build=build_default_baseline, note="powerbpy baseline", *,
+            noop_desktop=None, noise_list=None, auto_noop=True):
+        """Build the baseline into work/, snapshot it as step 00, then do a no-op save (step 01)."""
         if self.steps:
             raise FileExistsError(f"{self.folder} already has a recording")
         os.makedirs(os.path.dirname(self.work), exist_ok=True)
         build(self.work)
-        return self._snapshot("baseline", "baseline", note)
+        step = self._snapshot("baseline", "baseline", note)
+        if auto_noop:
+            self.record(NOOP, note=AUTO_NOOP_NOTE, noop_desktop=noop_desktop, noise_list=noise_list)
+        return step
 
-    def record(self, label, *, note="", open_desktop=wait_for_desktop,
-               noise_list=None, screenshot=None):
-        """Open Desktop, wait until it is closed, snapshot and compare with the previous step.
+    def record(self, label, *, note="", open_desktop=None, noop_desktop=None,  # pylint: disable=too-many-arguments
+               noise_list=None, screenshot=None, auto_noop=True):
+        """Record one step and compare it with the previous one.
 
-        A *label* of ``"noop"`` is a no-op save: its changes are learned as noise.
+        A *label* of ``"noop"`` is an automatic no-op save (*noop_desktop*, by
+        default :func:`noop_save`): its changes are learned as noise. Any other
+        label opens Desktop for you (*open_desktop*, by default
+        :func:`wait_for_desktop`) to make one change, save and close; unless
+        *auto_noop* is false, an automatic no-op save runs first, so the
+        change is compared with a project Desktop has just saved.
         Returns (step, changes, noise changes).
         """
         if not self.steps:
             raise RuntimeError("Run `record new` first")
-        if label != NOOP and not any(step["kind"] == NOOP for step in self.steps):
-            print("Warning: no no-op save yet, so Desktop's noise can't be hidden. "
-                  f"Consider `record {NOOP}` first.", file=sys.stderr)
+        if label == NOOP:
+            return self._step(NOOP, note, noop_desktop or noop_save, noise_list, screenshot)
+        if auto_noop:
+            self._step(NOOP, AUTO_NOOP_NOTE, noop_desktop or noop_save, noise_list, None)
+        elif not any(step["kind"] == NOOP for step in self.steps):
+            print("Warning: no no-op save yet, so Desktop's noise can't be hidden.", file=sys.stderr)
+        return self._step(label, note, open_desktop or wait_for_desktop, noise_list, screenshot)
+
+    def _step(self, label, note, open_desktop, noise_list, screenshot):
+        # pylint: disable=too-many-locals
         previous = self.steps[-1]
-        open_desktop(self.pbip)
+        output = open_desktop(self.pbip)
         kind = NOOP if label == NOOP else "change"
         step = self._snapshot(label, kind, note)
+        if isinstance(output, str) and output:
+            step["desktop"] = output
 
         changes = diff_projects(load_project(self.snapshot_folder(previous)),
                                 load_project(self.snapshot_folder(step)))

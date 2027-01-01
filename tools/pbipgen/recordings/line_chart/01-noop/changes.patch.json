@@ -1,0 +1,73 @@
+{
+  "baseline.Report/definition.pbir": [
+    {
+      "op": "remove",
+      "path": "/datasetReference/byConnection"
+    }
+  ],
+  "baseline.Report/definition/pages/page1/page.json": [
+    {
+      "op": "replace",
+      "path": "/$schema",
+      "value": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.2.0/schema.json"
+    },
+    {
+      "op": "remove",
+      "path": "/objects"
+    }
+  ],
+  "baseline.Report/definition/report.json": [
+    {
+      "op": "replace",
+      "path": "/$schema",
+      "value": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/3.5.0/schema.json"
+    },
+    {
+      "op": "remove",
+      "path": "/layoutOptimization"
+    },
+    {
+      "op": "add",
+      "path": "/linguisticSchemaSyncVersion",
+      "value": 2
+    },
+    {
+      "op": "remove",
+      "path": "/resourcePackages/1"
+    },
+    {
+      "op": "add",
+      "path": "/settings/useEnhancedTooltips",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/themeCollection/baseTheme/reportVersionAtImport",
+      "value": {
+        "visual": "1.8.95",
+        "report": "2.0.95",
+        "page": "1.3.95"
+      }
+    }
+  ],
+  "baseline.SemanticModel/definition.pbism": [
+    {
+      "op": "replace",
+      "path": "/version",
+      "value": "4.2"
+    }
+  ],
+  "baseline.SemanticModel/definition/database.tmdl": [
+    {
+      "op": "replace",
+      "path": "/database/compatibilityLevel",
+      "value": "1606"
+    }
+  ],
+  "baseline.SemanticModel/definition/model.tmdl": [
+    {
+      "op": "remove",
+      "path": "/annotation:PBIDesktopVersion"
+    }
+  ]
+}

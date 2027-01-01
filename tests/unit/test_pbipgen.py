@@ -1,6 +1,6 @@
 """Tests for the pbipgen developer tool (tools/pbipgen)."""
 
-# pylint: disable=missing-function-docstring, missing-class-docstring, use-implicit-booleaness-not-comparison
+# pylint: disable=missing-function-docstring, missing-class-docstring, use-implicit-booleaness-not-comparison, unused-argument, too-few-public-methods
 
 import json
 import os
@@ -12,9 +12,21 @@ from tools.pbipgen import cli, noise, recorder, tmdl
 from tools.pbipgen import report as report_module
 from tools.pbipgen.diff import ADD, REMOVE, REPLACE, Change, diff_projects, diff_values
 from tools.pbipgen.project import load_file, load_project, normalised_text
+from tools.pbipgen.recorder import noop_save as real_noop_save
+from tools.pbipgen.recorder import wait_for_desktop as real_wait_for_desktop
 from tools.pbipgen.report import change_list, html_report, json_patches, write_reports
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def no_real_desktop(monkeypatch, tmp_path):
+    """Fail instead of launching Power BI Desktop, and never touch the real noise list."""
+    def refuse(*args, **kwargs):
+        raise AssertionError("a test tried to launch Power BI Desktop")
+    monkeypatch.setattr(recorder, "noop_save", refuse)
+    monkeypatch.setattr(recorder, "wait_for_desktop", refuse)
+    monkeypatch.setattr(noise, "DEFAULT_PATH", str(tmp_path / "default_noise" / "learned.json"))
 
 
 # --- TMDL -------------------------------------------------------------------
@@ -82,6 +94,7 @@ def test_load_project_parses_each_kind(tmp_path):
     _write(tmp_path / "a.Report" / "bad.json", "{not json")
     _write(tmp_path / "a.SemanticModel" / "definition" / "model.tmdl", "model Model\n\tculture: en-US\n")
     _write(tmp_path / "a.SemanticModel" / ".pbi" / "cache.abf", b"\x00\x01", "wb")
+    _write(tmp_path / "a.SemanticModel" / ".pbi" / "localSettings.json", '{"securityBindingsSignature": "x"}')
     _write(tmp_path / "image.png", b"\x89PNG\x00\xff\xfe", "wb")
     _write(tmp_path / ".gitignore", "x\r\ny\r\n")
     files = load_project(tmp_path)
@@ -91,6 +104,7 @@ def test_load_project_parses_each_kind(tmp_path):
     assert files["image.png"] == {"binary": True, "size": 7}
     assert files[".gitignore"] == ["x", "y", ""]
     assert "a.SemanticModel/.pbi/cache.abf" not in files
+    assert "a.SemanticModel/.pbi/localSettings.json" not in files
     assert load_file(str(tmp_path / "a.SemanticModel" / ".pbi" / "cache.abf")) == {"binary": True, "size": 2}
     assert normalised_text(str(tmp_path / "a.Report" / "visual.json")) == '{\n  "a": [\n    1,\n    2\n  ],\n  "b": 1\n}\n'
     assert normalised_text(str(tmp_path / ".gitignore")) == "x\ny\n\n"
@@ -214,13 +228,13 @@ DATABASE = "baseline.SemanticModel/definition/database.tmdl"
 def test_recording_noop_then_change(tmp_path, capsys):
     session = recorder.Recording("line_chart", root=str(tmp_path))
     with pytest.raises(RuntimeError):
-        session.record("noop", open_desktop=_desktop_edit({}))
-    session.new(build=_baseline)
+        session.record("noop", noop_desktop=_desktop_edit({}))
+    session.new(build=_baseline, auto_noop=False)
     with pytest.raises(FileExistsError):
         session.new(build=_baseline)
 
     learned = noise.NoiseList(str(tmp_path / "learned.json"))
-    step, real, hidden = session.record("noop", open_desktop=_desktop_edit(
+    step, real, hidden = session.record("noop", noop_desktop=_desktop_edit(
         {DATABASE: "database\n\tcompatibilityLevel: 1606\n"}), noise_list=learned)
     assert (step["folder"], step["kind"], step["learned_patterns"]) == ("01-noop", "noop", 1)
     assert real == [] and len(hidden) == 1
@@ -229,7 +243,7 @@ def test_recording_noop_then_change(tmp_path, capsys):
     shot = tmp_path / "shot.png"
     shot.write_bytes(b"png")
     step, real, hidden = session.record(
-        "legend-top", note="Legend on, top", noise_list=learned, screenshot=str(shot),
+        "legend-top", note="Legend on, top", noise_list=learned, screenshot=str(shot), auto_noop=False,
         open_desktop=_desktop_edit({
             DATABASE: "database\n\tcompatibilityLevel: 1601\n",
             VISUAL: json.dumps({"visual": {"visualType": "lineChart", "objects": {"legend": [{"show": True}]}}}),
@@ -250,8 +264,9 @@ def test_recording_noop_then_change(tmp_path, capsys):
 
 def test_recording_warns_without_noop(tmp_path, capsys):
     session = recorder.Recording("x", root=str(tmp_path))
-    session.new(build=_baseline)
-    session.record("change", open_desktop=_desktop_edit({}), noise_list=noise.NoiseList(str(tmp_path / "n.json")))
+    session.new(build=_baseline, auto_noop=False)
+    session.record("change", open_desktop=_desktop_edit({}), noise_list=noise.NoiseList(str(tmp_path / "n.json")),
+                   auto_noop=False)
     assert "no no-op save yet" in capsys.readouterr().err
 
 
@@ -278,12 +293,12 @@ def test_wait_for_desktop_waits_for_the_process(monkeypatch):
     monkeypatch.setattr("powerbpy.dashboard._find_power_bi_desktop", lambda path: "PBIDesktop.exe")
     monkeypatch.setattr(recorder.subprocess, "Popen", FakePopen)
     monkeypatch.setattr(recorder, "_desktop_running", lambda: next(states))
-    recorder.wait_for_desktop("a.pbip", poll=0)
+    real_wait_for_desktop("a.pbip", poll=0)
     assert launched[0][0] == "PBIDesktop.exe" and launched[0][1].endswith("a.pbip")
 
     monkeypatch.setattr(recorder, "_desktop_running", lambda: False)
     with pytest.raises(TimeoutError):
-        recorder.wait_for_desktop("a.pbip", poll=0, start_timeout=-1)
+        real_wait_for_desktop("a.pbip", poll=0, start_timeout=-1)
 
 
 def test_desktop_running_reads_tasklist(monkeypatch):
@@ -329,22 +344,76 @@ def test_cli_install_diff_driver(monkeypatch, capsys):
 
 def test_cli_record(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(recorder, "RECORDINGS", str(tmp_path))
-    monkeypatch.setattr(noise, "DEFAULT_PATH", str(tmp_path / "learned.json"))
     monkeypatch.setattr(recorder, "build_default_baseline", _baseline)
-    monkeypatch.setattr(recorder.Recording.new, "__defaults__", (_baseline, "powerbpy baseline"))
-    edits = iter([{DATABASE: "database\n\tcompatibilityLevel: 1606\n"},
-                  {VISUAL: json.dumps({"visual": {"visualType": "lineChart", "title": "T"}})}])
-    monkeypatch.setattr(recorder, "wait_for_desktop",
-                        lambda pbip, desktop=None: _desktop_edit(next(edits))(pbip))
+    noops = iter([{DATABASE: "database\n\tcompatibilityLevel: 1606\n"}, {}, {}])
+
+    def fake_noop(pbip, desktop=None):
+        _desktop_edit(next(noops))(pbip)
+        return "WROTE 1 file(s)"
+
+    monkeypatch.setattr(recorder, "noop_save", fake_noop)
+    monkeypatch.setattr(recorder, "wait_for_desktop", lambda pbip, desktop=None: _desktop_edit(
+        {VISUAL: json.dumps({"visual": {"visualType": "lineChart", "title": "T"}})})(pbip))
 
     assert cli.main(["record", "f", "new"]) == 0
-    assert cli.main(["record", "f", "noop"]) == 0
     assert cli.main(["record", "f", "title", "--note", "a title"]) == 0
+    assert cli.main(["record", "f", "noop"]) == 0
     out = capsys.readouterr().out
     assert "Baseline saved" in out
-    assert "Change nothing" in out and "Learned 1 new noise pattern(s)" in out
+    assert "No-op save 01-noop: WROTE 1 file(s); 1 change(s), 1 new noise pattern(s)" in out
+    assert "No-op save 02-noop: WROTE 1 file(s); 0 change(s)" in out
     assert "Make the change 'title'" in out and "+ /visual/title" in out
-    assert "02-title/report.html" in out.replace(os.sep, "/")
+    assert "03-title/report.html" in out.replace(os.sep, "/")
+    assert "No-op save 04-noop" in out
+    steps = json.loads((tmp_path / "f" / "session.json").read_text(encoding="utf-8"))["steps"]
+    assert [(s["folder"], s["note"]) for s in steps] == [
+        ("00-baseline", "powerbpy baseline"), ("01-noop", "automatic no-op save"),
+        ("02-noop", "automatic no-op save"), ("03-title", "a title"), ("04-noop", "")]
+    assert steps[1]["desktop"] == "WROTE 1 file(s)"
+
+
+def test_cli_record_without_noop(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(recorder, "RECORDINGS", str(tmp_path))
+    monkeypatch.setattr(recorder, "build_default_baseline", _baseline)
+    monkeypatch.setattr(recorder, "wait_for_desktop", lambda pbip, desktop=None: None)
+    assert cli.main(["record", "f", "new", "--no-noop"]) == 0
+    assert cli.main(["record", "f", "x", "--no-noop"]) == 0
+    assert "No changes" in capsys.readouterr().out
+
+
+def test_noop_save_runs_the_script(monkeypatch):
+    calls = []
+
+    class Result:
+        def __init__(self, returncode, stdout, stderr=""):
+            self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+    monkeypatch.setattr("powerbpy.dashboard._find_power_bi_desktop", lambda path: "PBIDesktop.exe")
+    monkeypatch.setattr(recorder.subprocess, "run", lambda args, **kw: calls.append(args) or Result(0, "12:00 Saved\nWROTE 3 file(s)\n"))
+    assert real_noop_save("a.pbip") == "WROTE 3 file(s)"
+    assert calls[0][-4:-2] == ["-PbipPath", os.path.abspath("a.pbip")]
+    assert calls[0][calls[0].index("-File") + 1].endswith("noop_save.ps1")
+
+    monkeypatch.setattr(recorder.subprocess, "run", lambda args, **kw: Result(1, "", "engine didn't start"))
+    with pytest.raises(RuntimeError, match="engine didn't start"):
+        real_noop_save("a.pbip")
+
+
+def test_cli_record_new_with_refresh(tmp_path, monkeypatch):
+    refreshed = []
+
+    class FakeDashboard:
+        def refresh_with_desktop(self, pbi_desktop_path=None):
+            refreshed.append(pbi_desktop_path)
+
+    def fake_build(path):
+        _baseline(path)
+        return FakeDashboard()
+
+    monkeypatch.setattr(recorder, "RECORDINGS", str(tmp_path))
+    monkeypatch.setattr(recorder, "build_default_baseline", fake_build)
+    assert cli.main(["record", "f", "new", "--refresh", "--no-noop", "--desktop", "D.exe"]) == 0
+    assert refreshed == ["D.exe"]
 
 
 # --- Keeping local paths out of the repo -----------------------------------

@@ -35,10 +35,14 @@ def _parser():
 
     record = commands.add_parser("record", help="Record a feature in Power BI Desktop")
     record.add_argument("feature", help="Folder name under tools/pbipgen/recordings")
-    record.add_argument("step", help=f"'new' (build the baseline), '{NOOP}' (no-op save) or a label for one change")
+    record.add_argument("step", help=f"'new' (build the baseline), '{NOOP}' (automatic no-op save) or a label for one change")
     record.add_argument("--note", default="", help="What you changed in Desktop")
     record.add_argument("--screenshot", help="A screenshot to include in the report")
     record.add_argument("--desktop", help="Path to PBIDesktop.exe")
+    record.add_argument("--no-noop", action="store_true",
+                        help="Skip the automatic no-op save before a change (and after 'new')")
+    record.add_argument("--refresh", action="store_true",
+                        help="With 'new': load the data in Desktop first, so it opens with data")
     return parser
 
 
@@ -70,27 +74,44 @@ def main(argv=None):
 
 
 def _record(args):
+    # pylint: disable=import-outside-toplevel
+    from tools.pbipgen import recorder as recorder_module
+
     recording = Recording(args.feature)
-    if args.step == "new":
-        step = recording.new()
-        print(f"Baseline saved in {recording.folder}/{step['folder']}.")
-        print(f"Next: `python -m tools.pbipgen record {args.feature} {NOOP}`: Desktop opens; "
-              "save (Ctrl+S) without changing anything and close it.")
-        return 0
+
+    def noop_desktop(pbip):
+        print("Automatic no-op save: Desktop opens, saves and closes by itself (about a minute)...")
+        return recorder_module.noop_save(pbip, desktop=args.desktop)
 
     def open_desktop(pbip):
-        from tools.pbipgen.recorder import wait_for_desktop  # pylint: disable=import-outside-toplevel
-        if args.step == NOOP:
-            print("Desktop is opening. Change nothing: save (Ctrl+S), then close Desktop.")
-        else:
-            print(f"Desktop is opening. Make the change '{args.step}', save (Ctrl+S), then close Desktop.")
-        wait_for_desktop(pbip, desktop=args.desktop)
+        print(f"Desktop is opening. Make the change '{args.step}', save (Ctrl+S), then close Desktop.")
+        recorder_module.wait_for_desktop(pbip, desktop=args.desktop)
 
+    def report_noop(step):
+        print(f"No-op save {step['folder']}: {step.get('desktop', '')}; "
+              f"{step['noise']} change(s), {step['learned_patterns']} new noise pattern(s) "
+              "(tools/pbipgen/noise/LEARNED.md).")
+
+    if args.step == "new":
+        def build_and_refresh(path):
+            recorder_module.build_default_baseline(path).refresh_with_desktop(pbi_desktop_path=args.desktop)
+        step = recording.new(build=build_and_refresh if args.refresh else recorder_module.build_default_baseline,
+                             noop_desktop=noop_desktop, auto_noop=not args.no_noop)
+        print(f"Baseline saved in {recording.folder}/{step['folder']}.")
+        for later in recording.steps[1:]:
+            report_noop(later)
+        print(f"Next: `python -m tools.pbipgen record {args.feature} <label> --note \"...\"` "
+              "for one change in Desktop.")
+        return 0
+
+    before = len(recording.steps)
     step, real, noise = recording.record(args.step, note=args.note, open_desktop=open_desktop,
-                                         screenshot=args.screenshot)
+                                         noop_desktop=noop_desktop, screenshot=args.screenshot,
+                                         auto_noop=not args.no_noop)
+    for earlier in recording.steps[before:-1]:
+        report_noop(earlier)
     if step["kind"] == NOOP:
-        print(f"Learned {step['learned_patterns']} new noise pattern(s) from {len(noise)} change(s); "
-              "see tools/pbipgen/noise/LEARNED.md.")
+        report_noop(step)
     else:
         sys.stdout.write(recording.summary(real, noise))
     print(f"Report: {recording.folder}/{step['folder']}/report.html")
