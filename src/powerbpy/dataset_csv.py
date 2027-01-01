@@ -141,7 +141,13 @@ class _BlobCsv(_DataSet):
             raise ValueError("You can't save an azure storage key to your system's credential manager when providing an sas_url. Try changing use_saved_storage_key to False and try again")
 
 
-        if use_saved_storage_key is False:
+        if sas_url is not None:
+            # A SAS URL carries its own access token, so no login or stored key is needed.
+            # (Checked first: before, use_saved_storage_key=False always meant an
+            # interactive login, so this branch could never run. BUGS_FOUND_BY_TESTS.md #27.)
+            self.dataset = pd.read_csv(sas_url)
+
+        elif use_saved_storage_key is False:
 
             if tenant_id is None:
                 raise ValueError("You must provide a tenant_id when using interactive browser authentication. (This function's default method of authentication). Please either provide a tenant id or use a different authentication type. ")
@@ -160,11 +166,6 @@ class _BlobCsv(_DataSet):
 
             download = file_handle.download_file()
             self.dataset = pd.read_csv(download)
-
-        elif sas_url is not None:
-
-            self.dataset = pd.read_csv(sas_url)
-
 
         else:
 

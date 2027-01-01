@@ -722,6 +722,13 @@ started.
   numeric columns and `none` for IDs, years and text, as Desktop does (check
   what Desktop infers for year-like integers), with an argument to override.
   It changes the model snapshots.
+  **Correction (2027-01-02):** `none` is deliberate. The Tabular Editor Best
+  Practice Analyzer in CI fails on "Do not summarize numeric columns"
+  (BUGS_FOUND_BY_TESTS.md #24), which is why numeric columns were changed from
+  `sum` to `none`. Changing back means relaxing or overriding that BPA rule in
+  `.github/bpa/`. It's a trade-off between BPA's advice (explicit measures,
+  no implicit sums) and Desktop's drag-and-drop behaviour, so it needs a
+  decision from the user.
 - [ ] **43. Renaming the Sankey docs page changes its address (GitHub issue #34).**
   Decide on a Quarto `aliases:` redirect, check what `quarto publish` leaves on
   gh-pages, and check links after the first publish from main.

@@ -2,7 +2,7 @@
 
 Found on branch `succum-to-claud` (2026-12-18).
 
-**Status: all fixed** on the same branch; see `CLAUDE_PLAN.md` for what was
+**Status: all fixed** (1-26 on the same branch, 27 on `line-chart`); see `CLAUDE_PLAN.md` for what was
 changed for each item.
 The bugs in section 1 are marked `xfail(strict=True)` in the test suite; their
 descriptions also live in `tests/known_bugs.py`. Sections 2 and 3 were found by
@@ -91,6 +91,13 @@ CI and by the report validators.
 22. **Blob paths are turned into local paths.** `_DataSet` makes every
     `data_path` an absolute local path, so `_BlobCsv` asks Azure for something
     like `/home/user/folder/file.csv` instead of `folder/file.csv`.
+27. **`add_blob_csv(sas_url=...)` never used the SAS URL** (found 2027-01-02
+    while closing the last coverage gaps; fixed on `line-chart`). With the
+    default `use_saved_storage_key=False`, the interactive browser login was
+    checked first and demanded a `tenant_id`. With `use_saved_storage_key=True`,
+    combining it with `sas_url` is an error. So the branch that reads from the
+    SAS URL could never run. The SAS URL is now checked first.
+    `tests/unit/test_rare_paths.py::test_blob_sas_url_reads_the_url`.
 
 ## 2. Bugs found by CI
 
