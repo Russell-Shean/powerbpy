@@ -27,5 +27,5 @@ happens.
 first run where it is clean (the workflow now opens the report with cached data
 and never clicks Desktop's Refresh button).
 
-`page5.png` was removed on 2027-01-02: page 5 was empty, and now holds the line
-chart. Approve the new one from the first clean run of the `line-chart` work.
+`page5.png` (the line chart) comes from run 53167907198 (commit 05f57c1,
+2027-01-02). It replaced the baseline of the empty page 5.
