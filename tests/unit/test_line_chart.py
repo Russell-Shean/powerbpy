@@ -7,8 +7,8 @@ Starting Size in the Legend well, step 09 moved the legend to Bottom Right,
 step 11 turned markers on, step 13 turned data labels on, and step 15 set
 their display units to Thousands and their minimum offset to 0, step 17
 set the line width to 5, and step 19 removed the Legend field and added a
-secondary y axis (Desktop refuses one while Legend has a field), and step 21
-set the y axis range to 0-5000. Replaying the committed
+secondary y axis (Desktop refuses one while Legend has a field), step 21
+set the y axis range to 0-5000, and step 23 set the x axis text size to 14. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -321,3 +321,46 @@ def test_set_y_axis_options(data_page, visual_json):
 def test_set_y_axis_rejects_bad_values(data_page, bad):
     with pytest.raises(ValueError):
         data_page.add_line_chart(**ARGS).set_y_axis(**bad)
+
+
+def test_x_axis_font_size_matches_desktop(data_page, visual_json):
+    # Step 23: X-axis > Values > Text size 14 -> categoryAxis.fontSize = 14D.
+    chart = data_page.add_line_chart(**ARGS).set_x_axis(font_size=14)
+    theirs = desktop_visual(*STEPS_TO_19, "21-y-axis-range", "23-x-axis-font-size-14")["visual"]["objects"]
+    ours = visual_json(chart)["visual"]["objects"]["categoryAxis"][0]["properties"]
+    assert {key: value for key, value in ours.items() if key != "titleText"} == theirs["categoryAxis"][0]["properties"]
+    assert ours["titleText"]["expr"]["Literal"]["Value"] == "'Name'"
+
+
+def test_font_sizes_use_the_recorded_format(data_page, visual_json):
+    # Every setter writes font sizes the way Desktop wrote the x axis one (14D, step 23).
+    chart = (data_page.add_line_chart(**ARGS).set_legend(font_size=14).set_data_labels(font_size=14)
+             .set_y_axis(font_size=14).set_x_axis(font_size=14))
+    objects = visual_json(chart)["visual"]["objects"]
+    for name in ("legend", "labels", "valueAxis", "categoryAxis"):
+        assert objects[name][0]["properties"]["fontSize"] == {"expr": {"Literal": {"Value": "14D"}}}, name
+
+
+def test_set_x_axis_options(data_page, visual_json):
+    chart = data_page.add_line_chart(**ARGS).set_x_axis(
+        axis_type="Categorical", show=True, show_title=False, title_text="Store", concatenate_labels=False,
+        show_gridlines=True, color="#605E5C")
+    properties = visual_json(chart)["visual"]["objects"]["categoryAxis"][0]["properties"]
+    assert {key: value["expr"]["Literal"]["Value"] for key, value in properties.items() if "expr" in value} == {
+        "titleText": "'Store'", "axisType": "'Categorical'", "show": "true", "showAxisTitle": "false",
+        "concatenateLabels": "false", "gridlineShow": "true"}
+    continuous = data_page.add_line_chart(**{**ARGS, "visual_id": "c2"}).set_x_axis(
+        axis_type="Continuous", start=1, end=9, invert=False, display_units="None", decimal_places=1)
+    properties = visual_json(continuous)["visual"]["objects"]["categoryAxis"][0]["properties"]
+    assert {key: properties[key]["expr"]["Literal"]["Value"] for key in
+            ("axisType", "start", "end", "invertAxis", "labelDisplayUnits", "labelPrecision")} == {
+        "axisType": "'Scalar'", "start": "1D", "end": "9D", "invertAxis": "false", "labelDisplayUnits": "1D",
+        "labelPrecision": "1D"}
+
+
+@pytest.mark.parametrize("bad", [{"axis_type": "Scalar"}, {"start": "a"}, {"start": 3, "end": 3},
+                                 {"concatenate_labels": "yes"}, {"font_size": 7}, {"color": "red"},
+                                 {"display_units": "k"}, {"decimal_places": 1.5}])
+def test_set_x_axis_rejects_bad_values(data_page, bad):
+    with pytest.raises(ValueError):
+        data_page.add_line_chart(**ARGS).set_x_axis(**bad)

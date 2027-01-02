@@ -32,12 +32,15 @@ MARKER_SHAPES = ("circle", "square", "diamond", "triangle", "x", "shortDash", "l
 LABEL_POSITIONS = ("Auto", "Above", "Under", "InsideEnd", "OutsideEnd", "InsideCenter", "InsideBase")
 # Display units: names to Power BI's values (labels.labelDisplayUnits in the
 # report theme schema). Recorded: Thousands is written as 1000D (line_chart step 15).
-# The y axis range is written the same way: valueAxis.start = 0D, end = 5000D (step 21).
+# The y axis range is written the same way: valueAxis.start = 0D, end = 5000D (step 21),
+# and so are font sizes: X-axis text size 14 is categoryAxis.fontSize = 14D (step 23).
 DISPLAY_UNITS = {"Auto": 0, "None": 1, "Thousands": 1000, "Millions": 1000000,
                  "Billions": 1000000000, "Trillions": 1000000000000}
 # Line settings, also in lineStyles (recorded: Width 5 is written as
 # lineStyles.strokeWidth = 5D, line_chart step 17). Choices from the report theme schema.
 LINE_STYLES = ("solid", "dashed", "dotted")
+# X axis type: Format pane names to the schema's values (categoryAxis.axisType).
+AXIS_TYPES = {"Continuous": "Scalar", "Categorical": "Categorical"}
 LINE_INTERPOLATIONS = ("linear", "smooth", "step")
 LINE_STYLE_CHART_TYPES = ("lineChart", "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart",
                           "lineStackedColumnComboChart", "lineClusteredColumnComboChart")
@@ -409,23 +412,72 @@ class _Chart(_Visual):
         -------
         The chart, so calls can be chained.
         '''
-        for name, value in (("start", start), ("end", end)):
-            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
-                raise ValueError(f"{name} must be a number, not {value!r}")
-        if start is not None and end is not None and start >= end:
-            raise ValueError(f"start ({start}) must be less than end ({end})")
-        _check_bools(show=show, show_title=show_title, log_scale=log_scale, invert=invert,
-                     show_gridlines=show_gridlines)
-        _check_display_units(display_units)
-        _check_decimal_places(decimal_places)
-        _check_font_size(font_size)
-        check_color("color", color)
-        return self._update("valueAxis", {
-            "start": start, "end": end, "show": show, "showAxisTitle": show_title, "titleText": title_text,
-            "labelDisplayUnits": None if display_units is None else DISPLAY_UNITS[display_units],
-            "labelPrecision": decimal_places, "logAxisScale": log_scale, "invertAxis": invert,
-            "gridlineShow": show_gridlines, "fontSize": font_size,
-            "labelColor": None if color is None else solid_color(color)})
+        properties = _axis_properties(start=start, end=end, show=show, show_title=show_title,
+                                      title_text=title_text, display_units=display_units,
+                                      decimal_places=decimal_places, invert=invert,
+                                      show_gridlines=show_gridlines, font_size=font_size, color=color)
+        _check_bools(log_scale=log_scale)
+        return self._update("valueAxis", {**properties, "logAxisScale": log_scale})
+
+    def set_x_axis(self, *,
+                   axis_type=None,
+                   start=None,
+                   end=None,
+                   show=None,
+                   show_title=None,
+                   title_text=None,
+                   concatenate_labels=None,
+                   display_units=None,
+                   decimal_places=None,
+                   invert=None,
+                   show_gridlines=None,
+                   font_size=None,
+                   color=None):
+        '''Format the chart's x (category) axis (Format visual > Visual > X-axis)
+
+        Only the settings you pass are written; the rest keep their current values.
+
+        Parameters
+        ----------
+        axis_type : str
+            "Continuous" (a number or date scale) or "Categorical" (one label per value). Continuous only works
+            when the x axis column is a number or a date.
+        start, end : int or float
+            The axis range of a continuous axis: its minimum and maximum.
+        show : bool
+            Show or hide the axis.
+        show_title : bool
+            Show or hide the axis title.
+        title_text : str
+            The axis title.
+        concatenate_labels : bool
+            Join the labels of a hierarchy into one label (for example "2020 Qtr 1").
+        display_units : str
+            For a continuous number axis: "Auto", "None", "Thousands", "Millions", "Billions" or "Trillions".
+        decimal_places : int
+            Decimal places for the axis labels of a continuous number axis, 0 or more.
+        invert : bool
+            Invert the range of a continuous axis.
+        show_gridlines : bool
+            Show or hide the vertical gridlines.
+        font_size : int or float
+            Text size of the axis labels, 8 to 60.
+        color : str
+            Color of the axis labels, as a hex code.
+
+        Returns
+        -------
+        The chart, so calls can be chained.
+        '''
+        if axis_type is not None and axis_type not in AXIS_TYPES:
+            raise ValueError(f"axis_type must be one of {', '.join(AXIS_TYPES)}, not {axis_type!r}")
+        properties = _axis_properties(start=start, end=end, show=show, show_title=show_title,
+                                      title_text=title_text, display_units=display_units,
+                                      decimal_places=decimal_places, invert=invert,
+                                      show_gridlines=show_gridlines, font_size=font_size, color=color)
+        _check_bools(concatenate_labels=concatenate_labels)
+        return self._update("categoryAxis", {**properties, "concatenateLabels": concatenate_labels,
+                                             "axisType": None if axis_type is None else AXIS_TYPES[axis_type]})
 
     def _check_line_style_chart(self, what):
         chart_type = self.visual_json["visual"]["visualType"]
@@ -453,6 +505,25 @@ def _check_font_size(font_size):
     if font_size is not None and (isinstance(font_size, bool) or not isinstance(font_size, (int, float))
                                   or not 8 <= font_size <= 60):
         raise ValueError(f"font_size must be a number from 8 to 60, not {font_size!r}")
+
+
+def _axis_properties(*, start, end, show, show_title, title_text, display_units, decimal_places, invert,  # pylint: disable=too-many-arguments
+                     show_gridlines, font_size, color):
+    """Check the settings set_x_axis() and set_y_axis() share and return them as axis properties."""
+    for name, value in (("start", start), ("end", end)):
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            raise ValueError(f"{name} must be a number, not {value!r}")
+    if start is not None and end is not None and start >= end:
+        raise ValueError(f"start ({start}) must be less than end ({end})")
+    _check_bools(show=show, show_title=show_title, invert=invert, show_gridlines=show_gridlines)
+    _check_display_units(display_units)
+    _check_decimal_places(decimal_places)
+    _check_font_size(font_size)
+    check_color("color", color)
+    return {"start": start, "end": end, "show": show, "showAxisTitle": show_title, "titleText": title_text,
+            "labelDisplayUnits": None if display_units is None else DISPLAY_UNITS[display_units],
+            "labelPrecision": decimal_places, "invertAxis": invert, "gridlineShow": show_gridlines,
+            "fontSize": font_size, "labelColor": None if color is None else solid_color(color)}
 
 
 def _check_display_units(display_units):
