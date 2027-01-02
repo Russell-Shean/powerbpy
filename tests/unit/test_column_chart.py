@@ -2,7 +2,8 @@
 
 tools/pbipgen/recordings/column_chart holds what Desktop saved (see its
 session.json): step 03 added a Clustered column chart with Name on the X-axis
-and Sales First 180 Days on the Y-axis, which Desktop summarised with Count.
+and Sales First 180 Days on the Y-axis, which Desktop summarised with Count;
+step 05 changed it to a Stacked column chart.
 """
 
 # pylint: disable=missing-function-docstring
@@ -86,3 +87,12 @@ def test_column_charts_take_the_shared_setters(data_page, visual_json):
 def test_bad_layout(data_page):
     with pytest.raises(ValueError, match="layout must be one of clustered, stacked, 100% stacked"):
         data_page.add_column_chart(**ARGS, layout="grouped")
+
+
+def test_stacked_column_chart_matches_desktop(data_page, visual_json):
+    # Step 05: changing the type to Stacked column chart changed only visualType (plus the random filter names).
+    theirs = desktop_visual("03-add-clustered-column-chart", "05-change-to-stacked-column")["visual"]
+    chart = data_page.add_column_chart(**ARGS, layout="stacked", y_axis_var_aggregation_type="Count")
+    ours = visual_json(chart)["visual"]
+    assert ours["visualType"] == theirs["visualType"] == "columnChart"
+    assert ours["query"] == theirs["query"]

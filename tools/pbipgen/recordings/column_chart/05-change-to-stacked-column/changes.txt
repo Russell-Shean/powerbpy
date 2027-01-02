@@ -1,0 +1,4 @@
+baseline.Report/definition/pages/page1/visuals/024b94553e0c9b5080b1/visual.json
+  ~ /filterConfig/filters/0/name: "9397f5ba6de57986875a" -> "44c2f7f305c6bbab4130"
+  ~ /filterConfig/filters/1/name: "2662c6b513e92c804dd8" -> "48c6f034139020360994"
+  ~ /visual/visualType: "clusteredColumnChart" -> "columnChart"

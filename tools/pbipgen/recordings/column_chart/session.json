@@ -38,6 +38,26 @@
       "time": "2027-01-02T22:50:45",
       "changes": 1,
       "noise": 0
+    },
+    {
+      "number": 4,
+      "folder": "04-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-02T22:57:20",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 5,
+      "folder": "05-change-to-stacked-column",
+      "kind": "change",
+      "note": "With the chart selected, Visualizations > Build visual: clicked the Stacked column chart icon to change the visual type; nothing else changed",
+      "time": "2027-01-02T22:59:03",
+      "changes": 3,
+      "noise": 0
     }
   ]
 }

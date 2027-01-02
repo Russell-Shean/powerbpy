@@ -1082,10 +1082,15 @@ Plan:
    The schema shows `columnChart` / `barChart` are the **stacked** charts,
    so the test dashboard's page 1 `columnChart` is a stacked column chart
    (it looks the same with one value).
-3. [ ] A clustered bar chart, and stacked variants, if their JSON differs
-   only in visualType (the schema lists the types).
-4. [ ] Column-only settings: gap width / spacing, total labels for stacked
-   charts, one column's color (dataPoint, like line step 25).
+3. [x] `change-to-stacked-column` (05): only `visualType` changed
+   (clusteredColumnChart -> columnChart; Desktop also regenerated the
+   filters' random names). So the layouts differ only in visualType, and
+   the stacked type name is confirmed. Bar charts aren't recorded; their
+   types come from the schema.
+4. [ ] Column-only settings (schema): `categoryAxis.innerPadding` (space
+   between categories), `layout` (clusteredGapSize, clusteredGapOverlaps,
+   seriesOrderReversed ...), `dataPoint` borders and rounded corners
+   (cornerRadius ...), one column's color (dataPoint, like line step 25).
 5. [ ] Check the shared setters against column recordings (legend, labels,
    axes), then the test dashboard, docs page and Desktop CI render, as for
    the line chart.
