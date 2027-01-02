@@ -1102,6 +1102,9 @@ Plan:
    wells and query.
    `change-to-100-percent-stacked-column` (13):
    `hundredPercentStackedColumnChart`, only visualType changed.
+   `change-to-clustered-bar` (15): `clusteredBarChart`. All six layouts are
+   now recorded except the stacked bar chart (`barChart`), whose name
+   follows the same pattern as the recorded `columnChart`.
 5. [ ] Other column-only settings (schema): `layout` (clusteredGapSize, clusteredGapOverlaps,
    seriesOrderReversed ...), `dataPoint` borders and rounded corners
    (cornerRadius ...), one column's color (dataPoint, like line step 25).

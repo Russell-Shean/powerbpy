@@ -1,0 +1,4 @@
+baseline.Report/definition/pages/page1/visuals/024b94553e0c9b5080b1/visual.json
+  ~ /filterConfig/filters/0/name: "145dea52ea89ed3ca4b2" -> "a6ea07b857570966008c"
+  ~ /filterConfig/filters/1/name: "ae72a27a4edb257da50d" -> "f2162e9a86cccaa0bb55"
+  ~ /visual/visualType: "hundredPercentStackedColumnChart" -> "clusteredBarChart"

@@ -1,0 +1,19 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/024b94553e0c9b5080b1/visual.json": [
+    {
+      "op": "replace",
+      "path": "/filterConfig/filters/0/name",
+      "value": "a6ea07b857570966008c"
+    },
+    {
+      "op": "replace",
+      "path": "/filterConfig/filters/1/name",
+      "value": "f2162e9a86cccaa0bb55"
+    },
+    {
+      "op": "replace",
+      "path": "/visual/visualType",
+      "value": "clusteredBarChart"
+    }
+  ]
+}
