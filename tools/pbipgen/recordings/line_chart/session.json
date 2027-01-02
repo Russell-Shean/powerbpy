@@ -298,6 +298,26 @@
       "time": "2027-01-02T22:10:01",
       "changes": 1,
       "noise": 0
+    },
+    {
+      "number": 30,
+      "folder": "30-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-02T22:14:03",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 31,
+      "folder": "31-legend-series-large-dashed",
+      "kind": "change",
+      "note": "Format visual > Visual > Lines > Series: Large > Line style: Dashed; nothing else changed",
+      "time": "2027-01-02T22:15:26",
+      "changes": 1,
+      "noise": 0
     }
   ]
 }

@@ -1,0 +1,45 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json": [
+    {
+      "op": "add",
+      "path": "/visual/objects/lineStyles/1",
+      "value": {
+        "properties": {
+          "lineStyle": {
+            "expr": {
+              "Literal": {
+                "Value": "'dashed'"
+              }
+            }
+          }
+        },
+        "selector": {
+          "data": [
+            {
+              "scopeId": {
+                "Comparison": {
+                  "ComparisonKind": 0,
+                  "Left": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "sales_final_dataset"
+                        }
+                      },
+                      "Property": "Starting Size"
+                    }
+                  },
+                  "Right": {
+                    "Literal": {
+                      "Value": "'Large'"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

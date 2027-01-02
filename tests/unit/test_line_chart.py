@@ -11,8 +11,8 @@ secondary y axis (Desktop refuses one while Legend has a field), step 21
 set the y axis range to 0-5000, step 23 set the x axis text size to 14, and step 25 colored the secondary y
 axis line with a theme color (Lines > Series > Color), and step 27 removed the
 secondary y axis and put Starting Size in Legend (Desktop then dropped the
-step 25 color, whose series was gone), and step 29 colored the Large legend
-line with the hex code #4F6D89. Replaying the committed
+step 25 color, whose series was gone), step 29 colored the Large legend
+line with the hex code #4F6D89, and step 31 made the Large line dashed. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -462,3 +462,41 @@ def test_legend_series_color_needs_a_text_value(data_page):
     chart = data_page.add_line_chart(**ARGS, series_var="Starting Size")
     with pytest.raises(ValueError, match="value of the legend field"):
         chart.set_series_color(3, "#4F6D89")
+
+
+def test_one_line_style_matches_desktop(data_page, visual_json):
+    # Step 31: Lines > Series: Large > Line style: Dashed -> a lineStyles entry with the legend value's
+    # selector, after the whole-chart entry (markers on, width 5 from steps 11 and 17).
+    chart = (data_page.add_line_chart(**ARGS, series_var="Starting Size", show_markers=True, line_width=5)
+             .set_lines(style="dashed", series="Large"))
+    theirs = desktop_visual(*STEPS_TO_27, "29-legend-series-color-large",
+                            "31-legend-series-large-dashed")["visual"]["objects"]["lineStyles"]
+    assert visual_json(chart)["visual"]["objects"]["lineStyles"] == theirs
+
+
+def test_one_line_settings_merge_per_series(data_page, visual_json):
+    chart = (data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days")
+             .set_lines(style="dotted", series="Sales Last 180 Days")
+             .set_lines(width=2)
+             .set_markers(show=True, shape="diamond", series="Sales Last 180 Days")
+             .set_lines(width=6, series="Sales First 180 Days"))
+    entries = visual_json(chart)["visual"]["objects"]["lineStyles"]
+    summary = [(entry.get("selector", {}).get("metadata"),
+                {key: value["expr"]["Literal"]["Value"] for key, value in entry["properties"].items()})
+               for entry in entries]
+    assert summary == [
+        (None, {"strokeWidth": "2D"}),
+        ("Sum(sales_final_dataset.Sales Last 180 Days)",
+         {"lineStyle": "'dotted'", "showMarker": "true", "markerShape": "'diamond'"}),
+        ("Sum(sales_final_dataset.Sales First 180 Days)", {"strokeWidth": "6D"}),
+    ]
+
+
+def test_one_line_settings_reject_bad_series(data_page):
+    chart = data_page.add_line_chart(**ARGS, series_var="Starting Size")
+    with pytest.raises(ValueError, match="value of the legend field"):
+        chart.set_lines(style="dashed", series=1)
+    with pytest.raises(ValueError, match="value columns"):
+        data_page.add_line_chart(**{**ARGS, "visual_id": "x"}).set_markers(show=True, series="Name")
+    with pytest.raises(ValueError, match="set_series_color"):
+        chart.set_lines(color="#D64550", series="Large")

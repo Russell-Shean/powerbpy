@@ -103,9 +103,9 @@ settings you pass, and returns the chart, so calls can be chained:
 | Method | Settings |
 |---|---|
 | `set_legend()` | show, position, title (show and text), font size, color, bold, italic, underline |
-| `set_markers()` | show, shape, size, color |
+| `set_markers()` | show, shape, size, color; all lines or one (`series=`) |
 | `set_data_labels()` | show, position, display units, decimal places, minimum offset, font size, color, bold, italic, underline |
-| `set_lines()` | width, style (solid, dashed, dotted), interpolation (linear, step, smooth), color, shade area |
+| `set_lines()` | width, style (solid, dashed, dotted), interpolation (linear, step, smooth), color, shade area; all lines or one (`series=`) |
 | `set_y_axis()` | range, show, title (show and text), display units, decimal places, log scale, invert, gridlines, font size, color |
 | `set_x_axis()` | type (continuous or categorical), range, show, title (show and text), concatenate labels, display units, decimal places, invert, gridlines, font size, color |
 | `set_series_color()` | the color of one line, as a hex code |
@@ -123,10 +123,15 @@ split by a legend field (`series_var`), name it by the field's value:
                      x_axis_var="year", y_axis_var="colony_lost", series_var="months",
                      x_position=40, y_position=60, height=600, width=900)
     .set_series_color("January-March", "#4F6D89")
-    .set_series_color("October-December", "#D64550"))
+    .set_series_color("October-December", "#D64550")
+    .set_lines(style="dashed", series="October-December")
+    .set_markers(show=True, shape="diamond", series="January-March"))
 ```
 
-`set_lines(color=...)` colors every line at once.
+`set_lines()` and `set_markers()` also take `series=`, named the same way, to
+format one line. Without it they format every line.
+`set_lines(color=...)` colors every line at once. To color one line, use
+`set_series_color()`.
 
 Colors are always hex codes, such as `"#D64550"`. Power BI Desktop's color
 picker also offers report theme colors, and saves those as a theme color number

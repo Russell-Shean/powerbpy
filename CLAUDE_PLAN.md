@@ -894,6 +894,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 27-legend-instead-of-secondary-y | Y2 field removed, Starting Size in Legend | Y2 well removed, Series well added (same shape as step 07); the filter entry changed to Starting Size; **Desktop dropped the step 25 dataPoint entry itself**, because its series was gone |
 | 28-noop | automatic no-op save | 0 changes |
 | 29-legend-series-color-large | Lines > Series: Large > Color, custom hex #4F6D89 | `dataPoint.fill` as a hex Literal (the form powerbpy writes); selector `{"data": [{"scopeId": Comparison(Equal, Starting Size, 'Large')}]}` |
+| 30-noop | automatic no-op save | 0 changes |
+| 31-legend-series-large-dashed | Lines > Series: Large > Line style: Dashed | a second `lineStyles` entry, `lineStyle = 'dashed'`, with the step 29 data selector, after the whole-chart entry |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -948,9 +950,12 @@ parameters from constants):
    `{"metadata": queryRef}` selector.
 10. [x] `legend-instead-of-secondary-y` (step 27) and
    `legend-series-color-large` (step 29): a legend value's line uses a data
-   selector (field = value). Not recorded yet: per-series line
-   width/style/markers (probably lineStyles with the same selectors),
-   secondary axis formatting (y2Axis), numeric or date legend values.
+   selector (field = value).
+11. [x] `legend-series-large-dashed` (step 31): one line's style is a
+   lineStyles entry with that line's selector. Not recorded yet: which other
+   lineStyles properties Desktop offers per line (width, markers are
+   assumed), secondary axis formatting (y2Axis), numeric or date legend
+   values.
 **Microsoft's report theme schema lists every formatting option.**
 `reportThemeSchema-<version>.json` in github.com/microsoft/powerbi-desktop-samples
 ("Report Theme JSON Schema", one file per Desktop release; 2.161 matches our
@@ -1008,6 +1013,10 @@ Done (2027-01-01):
   selector. Matches step 25 except the fill value: Desktop wrote a theme
   color. On legend charts (step 29) `series` is a legend value (text only;
   number/date values aren't recorded) and the entry matches Desktop exactly.
+- [x] `set_lines(series=)` and `set_markers(series=)`: one line's settings,
+  with the selector set_series_color() uses (now `_Chart._series_selector()`).
+  `set_lines(color=, series=)` is refused: one line's color is in dataPoint.
+  The lineStyles list matches step 31 exactly.
   **Decision (user, 2027-01-02): colors in powerbpy's API are hex codes
   only; no theme colors.** A theme-color option was added and then removed.
 

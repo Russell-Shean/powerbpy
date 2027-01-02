@@ -238,7 +238,7 @@ class _Chart(_Visual):
                       "bold": bold, "italic": italic, "underline": underline}
         return self._update("legend", properties)
 
-    def set_markers(self, *, show=None, shape=None, size=None, color=None):
+    def set_markers(self, *, show=None, shape=None, size=None, color=None, series=None):
         '''Format the data point markers of a line or area chart (Format visual > Visual > Markers)
 
         Only the settings you pass are written; the rest keep their current values.
@@ -253,6 +253,9 @@ class _Chart(_Visual):
             Marker size in pixels (greater than 0).
         color : str
             Marker color as a hex code, for example "#118DFF". By default markers match their line.
+        series : str
+            Format only one line, named as in set_series_color(): its column, or on a chart with a legend
+            field, the field's value. By default the settings apply to every line.
 
         Returns
         -------
@@ -267,7 +270,7 @@ class _Chart(_Visual):
         check_color("color", color)
         return self._update("lineStyles", {
             "showMarker": show, "markerShape": shape, "markerSize": size,
-            "markerColor": None if color is None else solid_color(color)})
+            "markerColor": None if color is None else solid_color(color)}, series=series)
 
     # pylint: disable=too-many-arguments
     def set_data_labels(self, *,
@@ -333,11 +336,12 @@ class _Chart(_Visual):
             "color": None if color is None else solid_color(color),
             "bold": bold, "italic": italic, "underline": underline})
 
-    def set_lines(self, *, width=None, style=None, interpolation=None, color=None, shade_area=None):
+    def set_lines(self, *, width=None, style=None, interpolation=None, color=None, shade_area=None,
+                  series=None):
         '''Format the lines of a line or area chart (Format visual > Visual > Lines)
 
         Only the settings you pass are written; the rest keep their current values.
-        Settings apply to every line (series) in the chart.
+        Settings apply to every line in the chart, or with ``series``, to one line.
 
         Parameters
         ----------
@@ -351,6 +355,9 @@ class _Chart(_Visual):
             Line color as a hex code, for example "#118DFF". By default each line takes a theme color.
         shade_area : bool
             Fill the area under the line.
+        series : str
+            Format only one line, named as in set_series_color(): its column, or on a chart with a legend
+            field, the field's value. For one line's color, use set_series_color().
 
         Returns
         -------
@@ -365,9 +372,14 @@ class _Chart(_Visual):
         if interpolation is not None and interpolation not in LINE_INTERPOLATIONS:
             raise ValueError(f"interpolation must be one of {', '.join(LINE_INTERPOLATIONS)}, not {interpolation!r}")
         check_color("color", color)
+        if series is not None and color is not None:
+            # Desktop keeps one line's color in dataPoint, not lineStyles (step 25).
+            raise ValueError("To color one line, use set_series_color(series, color)")
+        # Recorded (line_chart step 31): one line's style is a lineStyles entry with the same selector
+        # set_series_color() uses, after the entry for the whole chart.
         return self._update("lineStyles", {
             "strokeWidth": width, "lineStyle": style, "lineChartType": interpolation,
-            "strokeColor": None if color is None else solid_color(color), "areaShow": shade_area})
+            "strokeColor": None if color is None else solid_color(color), "areaShow": shade_area}, series=series)
 
     # pylint: disable=too-many-arguments, too-many-locals
     def set_y_axis(self, *,
@@ -503,39 +515,44 @@ class _Chart(_Visual):
         if color is None:
             raise ValueError("color must be a hex code, for example '#D64550'")
         check_color("color", color)
-        query_state = self.visual_json["visual"]["query"]["queryState"]
-        if "Series" in query_state:
-            # Recorded (line_chart step 29): a data selector, legend field = value.
-            if not isinstance(series, str):
-                raise ValueError(f"series must be a value of the legend field, as text, not {series!r}")
-            legend = query_state["Series"]["projections"][0]["field"]["Column"]
-            selector = {"data": [{"scopeId": comparison(EQUAL, column(legend["Expression"]["SourceRef"]["Entity"],
-                                                                      legend["Property"]),
-                                                       literal_value(series))}]}
-        else:
-            # Recorded (line_chart step 25): the series' queryRef as a metadata selector.
-            query_refs = {}
-            for role in ("Y", "Y2"):
-                for item in query_state.get(role, {}).get("projections", []):
-                    query_refs[item["field"]["Aggregation"]["Expression"]["Column"]["Property"]] = item["queryRef"]
-            if series not in query_refs:
-                raise ValueError(f"series must be one of the chart's value columns ({', '.join(query_refs)}), "
-                                 f"not {series!r}")
-            selector = {"metadata": query_refs[series]}
+        selector = self._series_selector(series)
         self.update_object("dataPoint", {"fill": solid_color(color)}, selector=selector)
         self._rewrite()
         return self
+
+    def _series_selector(self, series):
+        """The selector Desktop writes for one line: a legend value's data selector (step 29) on a chart with a
+        legend field, otherwise the value column's queryRef (step 25)."""
+        query_state = self.visual_json["visual"]["query"]["queryState"]
+        if "Series" in query_state:
+            if not isinstance(series, str):
+                raise ValueError(f"series must be a value of the legend field, as text, not {series!r}")
+            legend = query_state["Series"]["projections"][0]["field"]["Column"]
+            return {"data": [{"scopeId": comparison(EQUAL, column(legend["Expression"]["SourceRef"]["Entity"],
+                                                                  legend["Property"]),
+                                                   literal_value(series))}]}
+        query_refs = {}
+        for role in ("Y", "Y2"):
+            for item in query_state.get(role, {}).get("projections", []):
+                query_refs[item["field"]["Aggregation"]["Expression"]["Column"]["Property"]] = item["queryRef"]
+        if series not in query_refs:
+            raise ValueError(f"series must be one of the chart's value columns ({', '.join(query_refs)}), "
+                             f"not {series!r}")
+        return {"metadata": query_refs[series]}
 
     def _check_line_style_chart(self, what):
         chart_type = self.visual_json["visual"]["visualType"]
         if chart_type not in LINE_STYLE_CHART_TYPES:
             raise ValueError(f"{what} can only be set on {', '.join(LINE_STYLE_CHART_TYPES)} charts, not {chart_type}")
 
-    def _update(self, name, properties):
-        """Merge the properties that aren't None into a formatting object and rewrite visual.json."""
+    def _update(self, name, properties, *, series=None):
+        """Merge the properties that aren't None into a formatting object and rewrite visual.json.
+
+        With ``series``, into the entry for that one line (see _series_selector)."""
+        selector = None if series is None else self._series_selector(series)
         properties = {key: value for key, value in properties.items() if value is not None}
         if properties:
-            self.update_object(name, properties)
+            self.update_object(name, properties, selector=selector)
             self._rewrite()
         return self
 
