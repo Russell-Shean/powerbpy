@@ -5,7 +5,7 @@ session.json): step 03 added a Clustered column chart with Name on the X-axis
 and Sales First 180 Days on the Y-axis, which Desktop summarised with Count;
 step 05 changed it to a Stacked column chart, step 07 set Space between
 categories to 66%, step 09 set the Y-axis decimal places to 2, and step 11 changed
-the type to 100% stacked bar chart.
+the type to 100% stacked bar chart, and step 13 to 100% stacked column chart.
 """
 
 # pylint: disable=missing-function-docstring
@@ -152,4 +152,18 @@ def test_hundred_percent_stacked_bar_chart_matches_desktop(data_page, visual_jso
     chart = data_page.add_bar_chart(**ARGS, layout="100% stacked", y_axis_var_aggregation_type="Count")
     ours = visual_json(chart)["visual"]
     assert ours["visualType"] == theirs["visualType"] == "hundredPercentStackedBarChart"
+    assert ours["query"] == theirs["query"]
+
+
+STEPS_TO_13 = ("03-add-clustered-column-chart", "05-change-to-stacked-column", "07-space-between-categories",
+               "09-y-axis-decimal-places", "11-change-to-100-percent-stacked-bar",
+               "13-change-to-100-percent-stacked-column")
+
+
+def test_hundred_percent_stacked_column_chart_matches_desktop(data_page, visual_json):
+    # Step 13: the 100% stacked column chart; again only visualType changed.
+    theirs = desktop_visual(*STEPS_TO_13)["visual"]
+    chart = data_page.add_column_chart(**ARGS, layout="100% stacked", y_axis_var_aggregation_type="Count")
+    ours = visual_json(chart)["visual"]
+    assert ours["visualType"] == theirs["visualType"] == "hundredPercentStackedColumnChart"
     assert ours["query"] == theirs["query"]

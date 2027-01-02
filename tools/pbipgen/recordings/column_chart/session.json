@@ -118,6 +118,26 @@
       "time": "2027-01-02T23:16:50",
       "changes": 3,
       "noise": 0
+    },
+    {
+      "number": 12,
+      "folder": "12-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-02T23:18:58",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 13,
+      "folder": "13-change-to-100-percent-stacked-column",
+      "kind": "change",
+      "note": "Build visual: clicked the 100% stacked column chart icon (vertical columns) to change the visual type; nothing else changed",
+      "time": "2027-01-02T23:20:42",
+      "changes": 3,
+      "noise": 0
     }
   ]
 }

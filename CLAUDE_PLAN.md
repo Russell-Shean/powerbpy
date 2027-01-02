@@ -1100,6 +1100,8 @@ Plan:
    column icon, next to it): only visualType changed, to
    `hundredPercentStackedBarChart`. So bar charts keep the column charts'
    wells and query.
+   `change-to-100-percent-stacked-column` (13):
+   `hundredPercentStackedColumnChart`, only visualType changed.
 5. [ ] Other column-only settings (schema): `layout` (clusteredGapSize, clusteredGapOverlaps,
    seriesOrderReversed ...), `dataPoint` borders and rounded corners
    (cornerRadius ...), one column's color (dataPoint, like line step 25).
