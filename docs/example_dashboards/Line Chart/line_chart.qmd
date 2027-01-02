@@ -108,7 +108,7 @@ settings you pass, and returns the chart, so calls can be chained:
 | `set_lines()` | width, style (solid, dashed, dotted), interpolation (linear, step, smooth), color, shade area |
 | `set_y_axis()` | range, show, title (show and text), display units, decimal places, log scale, invert, gridlines, font size, color |
 | `set_x_axis()` | type (continuous or categorical), range, show, title (show and text), concatenate labels, display units, decimal places, invert, gridlines, font size, color |
-| `set_series_color()` | the color of one line: a hex code, or a theme color and shade |
+| `set_series_color()` | the color of one line, as a hex code |
 
 `set_legend()`, `set_data_labels()`, `set_x_axis()` and `set_y_axis()` work on every chart
 `add_chart()` makes. `set_markers()` and `set_lines()` work on line, area and

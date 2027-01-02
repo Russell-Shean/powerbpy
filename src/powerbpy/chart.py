@@ -13,7 +13,6 @@ from powerbpy._pbi_json import (
     projection,
     solid_color,
 )
-from powerbpy._pbi_json import theme_color as theme_color_fill
 from powerbpy.visual import _Visual
 
 # Legend positions, from Microsoft's report theme schema (reportThemeSchema-2.161,
@@ -480,12 +479,9 @@ class _Chart(_Visual):
         return self._update("categoryAxis", {**properties, "concatenateLabels": concatenate_labels,
                                              "axisType": None if axis_type is None else AXIS_TYPES[axis_type]})
 
-    def set_series_color(self, series, color=None, *, theme_color=None, shade=0):
+    def set_series_color(self, series, color):
         '''Color one line (or one set of columns, bars ...) of the chart (Format visual > Visual > Lines >
         Series > Color)
-
-        Give either ``color`` (a hex code) or ``theme_color`` (a color of the report theme, as the Format pane's
-        color picker offers them).
 
         Parameters
         ----------
@@ -494,19 +490,11 @@ class _Chart(_Visual):
             a legend field (``series_var``) aren't supported yet.
         color : str
             A hex code, for example "#D64550".
-        theme_color : int
-            The position of a color in the report theme, from 0. In the color picker's top row, the first color
-            is 0.
-        shade : float
-            With theme_color: -1 to 1, darker (negative) or lighter (positive). The picker's rows below the top
-            one are the same colors at other shades (for example -0.25 is 25% darker).
 
         Returns
         -------
         The chart, so calls can be chained.
         '''
-        if (color is None) == (theme_color is None):
-            raise ValueError("Give either color (a hex code) or theme_color (a theme color number), not both")
         query_state = self.visual_json["visual"]["query"]["queryState"]
         if "Series" in query_state:
             raise ValueError("set_series_color() doesn't support charts with a legend field (series_var) yet")
@@ -517,17 +505,12 @@ class _Chart(_Visual):
         if series not in query_refs:
             raise ValueError(f"series must be one of the chart's value columns ({', '.join(query_refs)}), "
                              f"not {series!r}")
-        if color is not None:
-            check_color("color", color)
-            fill = solid_color(color)
-        else:
-            if isinstance(theme_color, bool) or not isinstance(theme_color, int) or theme_color < 0:
-                raise ValueError(f"theme_color must be a whole number, 0 or more, not {theme_color!r}")
-            if isinstance(shade, bool) or not isinstance(shade, (int, float)) or not -1 <= shade <= 1:
-                raise ValueError(f"shade must be a number from -1 to 1, not {shade!r}")
-            fill = theme_color_fill(theme_color, shade)
+        if color is None:
+            raise ValueError("color must be a hex code, for example '#D64550'")
+        check_color("color", color)
         # Recorded (line_chart step 25): dataPoint.fill, with the series' queryRef as the selector.
-        self.update_object("dataPoint", {"fill": fill}, selector={"metadata": query_refs[series]})
+        # Desktop wrote a theme color there; powerbpy writes the hex code in the same place.
+        self.update_object("dataPoint", {"fill": solid_color(color)}, selector={"metadata": query_refs[series]})
         self._rewrite()
         return self
 

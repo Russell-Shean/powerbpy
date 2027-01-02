@@ -372,15 +372,19 @@ STEPS_TO_25 = (*STEPS_TO_19, "21-y-axis-range", "23-x-axis-font-size-14", "25-li
 
 def test_series_color_matches_desktop(data_page, visual_json):
     # Step 25: one line's color is dataPoint.fill, selected by the series' queryRef.
+    # Desktop wrote the preset as a theme color; powerbpy only takes hex codes, so the fill differs
+    # by design and the rest of the entry must match.
     chart = data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days")
-    chart.set_series_color("Sales Last 180 Days", theme_color=5, shade=-0.25)
+    chart.set_series_color("Sales Last 180 Days", "#D64550")
     theirs = desktop_visual(*STEPS_TO_25)["visual"]["objects"]["dataPoint"]
     ours = visual_json(chart)["visual"]["objects"]["dataPoint"]
     # Desktop's selector uses its CountNonNull queryRef (the quirk in test_line_chart_query_matches_desktop);
     # ours uses our own queryRef, so it names the same projection.
     assert theirs[0]["selector"] == {"metadata": "CountNonNull(sales_final_dataset.Sales Last 180 Days)"}
-    theirs[0]["selector"] = {"metadata": "Sum(sales_final_dataset.Sales Last 180 Days)"}
-    assert ours == theirs
+    assert ours[0]["selector"] == {"metadata": "Sum(sales_final_dataset.Sales Last 180 Days)"}
+    assert list(ours[0]["properties"]) == list(theirs[0]["properties"]) == ["fill"]
+    assert list(ours[0]["properties"]["fill"]["solid"]["color"]) == list(theirs[0]["properties"]["fill"]["solid"]["color"])
+    assert ours[0]["properties"]["fill"] == {"solid": {"color": {"expr": {"Literal": {"Value": "'#D64550'"}}}}}
     query = visual_json(chart)["visual"]["query"]["queryState"]
     assert ours[0]["selector"]["metadata"] == query["Y2"]["projections"][0]["queryRef"]
 
@@ -388,7 +392,7 @@ def test_series_color_matches_desktop(data_page, visual_json):
 def test_series_color_per_series_and_merging(data_page, visual_json):
     chart = (data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days")
              .set_series_color("Sales First 180 Days", "#D64550")
-             .set_series_color("Sales Last 180 Days", theme_color=0)
+             .set_series_color("Sales Last 180 Days", "#E3EF3A")
              .set_series_color("Sales First 180 Days", "#118DFF")
              .set_lines(width=3))
     objects = visual_json(chart)["visual"]["objects"]
@@ -396,23 +400,29 @@ def test_series_color_per_series_and_merging(data_page, visual_json):
         ("Sum(sales_final_dataset.Sales First 180 Days)",
          {"solid": {"color": {"expr": {"Literal": {"Value": "'#118DFF'"}}}}}),
         ("Sum(sales_final_dataset.Sales Last 180 Days)",
-         {"solid": {"color": {"expr": {"ThemeDataColor": {"ColorId": 0, "Percent": 0}}}}}),
+         {"solid": {"color": {"expr": {"Literal": {"Value": "'#E3EF3A'"}}}}}),
     ]
     assert "selector" not in objects["lineStyles"][0]
 
 
 @pytest.mark.parametrize(("args", "kwargs", "message"), [
-    (("Sales First 180 Days",), {}, "either color"),
-    (("Sales First 180 Days", "#D64550"), {"theme_color": 1}, "either color"),
+    (("Sales First 180 Days", None), {}, "hex code"),
     (("Name", "#D64550"), {}, "value columns"),
     (("Sales First 180 Days", "red"), {}, "color"),
-    (("Sales First 180 Days",), {"theme_color": -1}, "theme_color"),
-    (("Sales First 180 Days",), {"theme_color": True}, "theme_color"),
-    (("Sales First 180 Days",), {"theme_color": 2, "shade": 2}, "shade"),
+    (("Sales First 180 Days", 5), {}, "color"),
 ])
 def test_set_series_color_rejects_bad_values(data_page, args, kwargs, message):
     with pytest.raises(ValueError, match=message):
         data_page.add_line_chart(**ARGS).set_series_color(*args, **kwargs)
+
+
+def test_set_series_color_takes_only_hex_codes(data_page):
+    # Theme colors are deliberately not accepted (the user's decision, 2027-01-02).
+    chart = data_page.add_line_chart(**ARGS)
+    with pytest.raises(TypeError):
+        chart.set_series_color("Sales First 180 Days", theme_color=5)  # pylint: disable=unexpected-keyword-arg
+    with pytest.raises(TypeError):
+        chart.set_series_color("Sales First 180 Days")  # pylint: disable=no-value-for-parameter
 
 
 def test_set_series_color_refuses_legend_charts(data_page):

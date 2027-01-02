@@ -997,10 +997,12 @@ Done (2027-01-01):
   font_size, color)` (categoryAxis; any chart). The checks shared with
   set_y_axis() are in `_axis_properties()`. Font size matches step 23, and a
   test checks that every setter writes font sizes in that format.
-- [x] `chart.set_series_color(series, color=None, *, theme_color=None,
-  shade=0)`: dataPoint.fill with the series' queryRef as selector, a hex code
-  or a theme color. `_Visual.update_object(selector=)` merges per selector.
-  Refuses legend-field charts (not recorded). Matches step 25.
+- [x] `chart.set_series_color(series, color)`: dataPoint.fill with the
+  series' queryRef as selector. `_Visual.update_object(selector=)` merges per
+  selector. Refuses legend-field charts (not recorded). Matches step 25
+  except the fill value: Desktop wrote a theme color.
+  **Decision (user, 2027-01-02): colors in powerbpy's API are hex codes
+  only; no theme colors.** A theme-color option was added and then removed.
 
 Remaining before merging `line-chart`:
 - [x] Page 5 of the test dashboard has a line chart (secondary y axis,
