@@ -12,7 +12,8 @@ set the y axis range to 0-5000, step 23 set the x axis text size to 14, and step
 axis line with a theme color (Lines > Series > Color), and step 27 removed the
 secondary y axis and put Starting Size in Legend (Desktop then dropped the
 step 25 color, whose series was gone), step 29 colored the Large legend
-line with the hex code #4F6D89, and step 31 made the Large line dashed. Replaying the committed
+line with the hex code #4F6D89, step 31 made the Large line dashed, and step 33 removed the legend field and
+put Sales Last 180 Days back on the secondary y axis (Desktop chose Count for it). Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -500,3 +501,23 @@ def test_one_line_settings_reject_bad_series(data_page):
         data_page.add_line_chart(**{**ARGS, "visual_id": "x"}).set_markers(show=True, series="Name")
     with pytest.raises(ValueError, match="set_series_color"):
         chart.set_lines(color="#D64550", series="Large")
+
+
+STEPS_TO_33 = (*STEPS_TO_27, "29-legend-series-color-large", "31-legend-series-large-dashed",
+               "33-secondary-y-instead-of-legend")
+
+
+def test_secondary_y_count_matches_desktop(data_page, visual_json):
+    # Step 33: Desktop summarised the secondary y column with Count this time (Function 5).
+    theirs = desktop_visual(*STEPS_TO_33)["visual"]
+    y2 = theirs["query"]["queryState"]["Y2"]["projections"][0]
+    assert (y2["field"]["Aggregation"]["Function"], y2["nativeQueryRef"]) == (5, "Count of Sales Last 180 Days")
+    # Desktop kept step 29's and 31's entries for the Large legend line, though the legend is gone.
+    assert [entry["selector"]["data"][0]["scopeId"]["Comparison"]["Right"] for entry in theirs["objects"]["dataPoint"]] \
+        == [{"Literal": {"Value": "'Large'"}}]
+    # Desktop's Count is CountNonNull (Function 5); powerbpy's "Count" is Function 2.
+    chart = data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days",
+                                     secondary_y_axis_var_aggregation_type="CountNonNull")
+    y = theirs["query"]["queryState"]["Y"]["projections"][0]
+    y["queryRef"] = y["queryRef"].replace("CountNonNull(", "Sum(")  # left over from Desktop's first default
+    assert visual_json(chart)["visual"]["query"] == theirs["query"]

@@ -167,13 +167,13 @@ class _Chart(_Visual):
             roles["Series"] = [column_projection(data_source, series_var)]
         roles["Y"] = [projection(y_field,
                                  f"{y_axis_var_aggregation_type}({data_source}.{y_axis_var})",
-                                 f"{y_axis_var_aggregation_type} of {y_axis_var}")]
+                                 f"{_display_name(y_axis_var_aggregation_type)} of {y_axis_var}")]
         if secondary_y_axis_var is not None:
             # The Secondary y-axis well, the same shape as Y (line_chart step 19)
             agg = secondary_y_axis_var_aggregation_type
             roles["Y2"] = [projection(aggregation(data_source, secondary_y_axis_var, agg),
                                       f"{agg}({data_source}.{secondary_y_axis_var})",
-                                      f"{agg} of {secondary_y_axis_var}")]
+                                      f"{_display_name(agg)} of {secondary_y_axis_var}")]
         self.set_query(
             roles,
             sort_definition={"sort": [{"field": y_field, "direction": "Descending"}],
@@ -555,6 +555,15 @@ class _Chart(_Visual):
             self.update_object(name, properties, selector=selector)
             self._rewrite()
         return self
+
+
+def _display_name(aggregation_type):
+    """The name Desktop shows for an aggregation in a value's label ("Count of Sales").
+
+    Recorded (line_chart step 33): Desktop's Count is CountNonNull, labelled "Count of ...".
+    Other names are used as they are.
+    """
+    return {"CountNonNull": "Count"}.get(aggregation_type, aggregation_type)
 
 
 def _check_bools(**values):

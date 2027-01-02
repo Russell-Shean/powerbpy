@@ -1,0 +1,66 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json": [
+    {
+      "op": "add",
+      "path": "/filterConfig/filters/2/field/Aggregation",
+      "value": {
+        "Expression": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "sales_final_dataset"
+              }
+            },
+            "Property": "Sales Last 180 Days"
+          }
+        },
+        "Function": 5
+      }
+    },
+    {
+      "op": "remove",
+      "path": "/filterConfig/filters/2/field/Column"
+    },
+    {
+      "op": "replace",
+      "path": "/filterConfig/filters/2/name",
+      "value": "938d0dfa7177556c5580"
+    },
+    {
+      "op": "replace",
+      "path": "/filterConfig/filters/2/type",
+      "value": "Advanced"
+    },
+    {
+      "op": "remove",
+      "path": "/visual/query/queryState/Series"
+    },
+    {
+      "op": "add",
+      "path": "/visual/query/queryState/Y2",
+      "value": {
+        "projections": [
+          {
+            "field": {
+              "Aggregation": {
+                "Expression": {
+                  "Column": {
+                    "Expression": {
+                      "SourceRef": {
+                        "Entity": "sales_final_dataset"
+                      }
+                    },
+                    "Property": "Sales Last 180 Days"
+                  }
+                },
+                "Function": 5
+              }
+            },
+            "queryRef": "CountNonNull(sales_final_dataset.Sales Last 180 Days)",
+            "nativeQueryRef": "Count of Sales Last 180 Days"
+          }
+        ]
+      }
+    }
+  ]
+}

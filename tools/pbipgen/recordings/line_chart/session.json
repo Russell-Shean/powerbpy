@@ -318,6 +318,26 @@
       "time": "2027-01-02T22:15:26",
       "changes": 1,
       "noise": 0
+    },
+    {
+      "number": 32,
+      "folder": "32-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-02T22:19:34",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 33,
+      "folder": "33-secondary-y-instead-of-legend",
+      "kind": "change",
+      "note": "Build visual: Starting Size removed from Legend, Sales Last 180 Days added to Secondary y-axis; nothing else changed",
+      "time": "2027-01-02T22:21:31",
+      "changes": 6,
+      "noise": 0
     }
   ]
 }

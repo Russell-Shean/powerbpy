@@ -896,6 +896,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 29-legend-series-color-large | Lines > Series: Large > Color, custom hex #4F6D89 | `dataPoint.fill` as a hex Literal (the form powerbpy writes); selector `{"data": [{"scopeId": Comparison(Equal, Starting Size, 'Large')}]}` |
 | 30-noop | automatic no-op save | 0 changes |
 | 31-legend-series-large-dashed | Lines > Series: Large > Line style: Dashed | a second `lineStyles` entry, `lineStyle = 'dashed'`, with the step 29 data selector, after the whole-chart entry |
+| 32-noop | automatic no-op save | 0 changes |
+| 33-secondary-y-instead-of-legend | Starting Size removed from Legend, Sales Last 180 Days in Secondary y-axis | Y2 back, but **Desktop chose Count: Function 5 (CountNonNull), queryRef `CountNonNull(...)`, label "Count of ..."**. Desktop **kept** the Large line's dataPoint and lineStyles entries this time (step 27 dropped an orphaned one) |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -1017,6 +1019,15 @@ Done (2027-01-01):
   with the selector set_series_color() uses (now `_Chart._series_selector()`).
   `set_lines(color=, series=)` is refused: one line's color is in dataPoint.
   The lineStyles list matches step 31 exactly.
+- [x] Step 33 explains the "CountNonNull quirk" of steps 05 and 19: Desktop
+  defaults numeric columns (summarizeBy none, item 44) to Count, which is
+  CountNonNull, and keeps that queryRef after the user picks Sum. Value
+  labels now say "Count of ..." for CountNonNull (`chart._display_name()`),
+  as Desktop does; the step 33 query matches exactly.
+- [ ] **Question for the user:** powerbpy's `"Count"` writes Function 2,
+  but Desktop's Count menu item is CountNonNull (Function 5). Should
+  `"Count"` mean Desktop's Count (5)? That would change what existing
+  `add_chart(..., y_axis_var_aggregation_type="Count")` calls write.
   **Decision (user, 2027-01-02): colors in powerbpy's API are hex codes
   only; no theme colors.** A theme-color option was added and then removed.
 

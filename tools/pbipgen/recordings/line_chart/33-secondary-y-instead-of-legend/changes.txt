@@ -1,0 +1,7 @@
+baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json
+  + /filterConfig/filters/2/field/Aggregation = {"Expression": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Sales Last 180 Days"}}, "Function": 5}
+  - /filterConfig/filters/2/field/Column (was {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Starting Size"})
+  ~ /filterConfig/filters/2/name: "1fd1cd210192d6dc2407" -> "938d0dfa7177556c5580"
+  ~ /filterConfig/filters/2/type: "Categorical" -> "Advanced"
+  - /visual/query/queryState/Series (was {"projections": [{"field": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Starting Size"}}, "nativeQueryRef": "Startin...)
+  + /visual/query/queryState/Y2 = {"projections": [{"field": {"Aggregation": {"Expression": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Sales Last 18...
