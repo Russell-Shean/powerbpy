@@ -1,0 +1,21 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/024b94553e0c9b5080b1/visual.json": [
+    {
+      "op": "add",
+      "path": "/visual/objects/valueAxis",
+      "value": [
+        {
+          "properties": {
+            "labelPrecision": {
+              "expr": {
+                "Literal": {
+                  "Value": "2L"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 Found on branch `succum-to-claud` (2026-12-18).
 
-**Status: all fixed** (1-26 on the same branch, 27 on `line-chart`); see `CLAUDE_PLAN.md` for what was
+**Status: all fixed** (1-26 on the same branch, 27 on `line-chart`, 28 on `column-chart`); see `CLAUDE_PLAN.md` for what was
 changed for each item.
 The bugs in section 1 are marked `xfail(strict=True)` in the test suite; their
 descriptions also live in `tests/known_bugs.py`. Sections 2 and 3 were found by
@@ -98,6 +98,14 @@ CI and by the report validators.
     combining it with `sas_url` is an error. So the branch that reads from the
     SAS URL could never run. The SAS URL is now checked first.
     `tests/unit/test_rare_paths.py::test_blob_sas_url_reads_the_url`.
+28. **Decimal places were written as decimal numbers** (found 2027-01-02 by
+    a pbipgen recording; fixed on `column-chart`). `decimal_places=` in
+    `set_data_labels()`, `set_x_axis()`, `set_y_axis()` and
+    `set_secondary_y_axis()` wrote `labelPrecision` as `2D`, but Desktop
+    writes whole numbers: `2L` (tools/pbipgen/recordings/column_chart step
+    09). Desktop still drew page 5 (`0D`) correctly, so it tolerated the
+    value, but the report didn't match what Desktop saves. The suffix is
+    per property, and the schema's type doesn't predict it.
 
 ## 2. Bugs found by CI
 

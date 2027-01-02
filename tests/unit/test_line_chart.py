@@ -217,7 +217,7 @@ def test_display_units_and_offset_match_desktop(data_page, visual_json):
 def test_decimal_places_are_written_like_other_numbers(data_page, visual_json):
     chart = data_page.add_line_chart(**ARGS).set_data_labels(decimal_places=1, display_units="None")
     properties = visual_json(chart)["visual"]["objects"]["labels"][0]["properties"]
-    assert properties["labelPrecision"]["expr"]["Literal"]["Value"] == "1D"
+    assert properties["labelPrecision"]["expr"]["Literal"]["Value"] == "1L"  # whole number (column step 09)
     assert properties["labelDisplayUnits"]["expr"]["Literal"]["Value"] == "1D"
 
 
@@ -317,7 +317,7 @@ def test_set_y_axis_options(data_page, visual_json):
     properties = visual_json(chart)["visual"]["objects"]["valueAxis"][0]["properties"]
     assert {key: value["expr"]["Literal"]["Value"] for key, value in properties.items() if "expr" in value} == {
         "titleText": "'Sales First 180 Days'", "start": "-10.5D", "show": "true", "showAxisTitle": "false",
-        "labelDisplayUnits": "1000000D", "labelPrecision": "2D", "logAxisScale": "false", "invertAxis": "true",
+        "labelDisplayUnits": "1000000D", "labelPrecision": "2L", "logAxisScale": "false", "invertAxis": "true",
         "gridlineShow": "false", "fontSize": "9D"}
     assert properties["labelColor"]["solid"]["color"]["expr"]["Literal"]["Value"] == "'#605E5C'"
 
@@ -361,7 +361,7 @@ def test_set_x_axis_options(data_page, visual_json):
     assert {key: properties[key]["expr"]["Literal"]["Value"] for key in
             ("axisType", "start", "end", "invertAxis", "labelDisplayUnits", "labelPrecision")} == {
         "axisType": "'Scalar'", "start": "1D", "end": "9D", "invertAxis": "false", "labelDisplayUnits": "1D",
-        "labelPrecision": "1D"}
+        "labelPrecision": "1L"}
 
 
 @pytest.mark.parametrize("bad", [{"axis_type": "Scalar"}, {"start": "a"}, {"start": 3, "end": 3},
@@ -542,7 +542,7 @@ def test_set_secondary_y_axis_options(data_page, visual_json):
     properties = visual_json(chart)["visual"]["objects"]["y2Axis"][0]["properties"]
     assert {key: value["expr"]["Literal"]["Value"] for key, value in properties.items() if "expr" in value} == {
         "show": "true", "secShowAxisTitle": "false", "secTitleText": "'Later sales'",
-        "secLabelDisplayUnits": "1000D", "secLabelPrecision": "1D", "secLogAxisScale": "false", "secFontSize": "12D"}
+        "secLabelDisplayUnits": "1000D", "secLabelPrecision": "1L", "secLogAxisScale": "false", "secFontSize": "12D"}
     assert properties["secLabelColor"]["solid"]["color"]["expr"]["Literal"]["Value"] == "'#605E5C'"
     assert "start" not in visual_json(chart)["visual"]["objects"]["valueAxis"][0]["properties"]
 

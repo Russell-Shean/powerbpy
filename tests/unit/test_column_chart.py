@@ -3,8 +3,8 @@
 tools/pbipgen/recordings/column_chart holds what Desktop saved (see its
 session.json): step 03 added a Clustered column chart with Name on the X-axis
 and Sales First 180 Days on the Y-axis, which Desktop summarised with Count;
-step 05 changed it to a Stacked column chart, and step 07 set Space between
-categories to 66%.
+step 05 changed it to a Stacked column chart, step 07 set Space between
+categories to 66%, and step 09 set the Y-axis decimal places to 2.
 """
 
 # pylint: disable=missing-function-docstring
@@ -121,3 +121,22 @@ def test_set_columns_works_on_bar_charts_only_among_charts(data_page, visual_jso
 def test_set_columns_rejects_bad_values(data_page, bad):
     with pytest.raises(ValueError, match="space_between_categories"):
         data_page.add_column_chart(**ARGS).set_columns(space_between_categories=bad)
+
+
+def test_decimal_places_match_desktop(data_page, visual_json):
+    # Step 09: Y-axis > Values > Value decimal places 2 -> valueAxis.labelPrecision = 2L, a whole number.
+    theirs = desktop_visual("03-add-clustered-column-chart", "05-change-to-stacked-column",
+                            "07-space-between-categories", "09-y-axis-decimal-places")["visual"]["objects"]
+    chart = data_page.add_column_chart(**ARGS, layout="stacked").set_y_axis(decimal_places=2)
+    ours = visual_json(chart)["visual"]["objects"]["valueAxis"][0]["properties"]
+    assert {key: value for key, value in ours.items() if key != "titleText"} == theirs["valueAxis"][0]["properties"]
+
+
+def test_every_decimal_places_setting_is_a_whole_number(data_page, visual_json):
+    chart = (data_page.add_line_chart(**{**ARGS, "visual_id": "lc"}, secondary_y_axis_var="Sales Last 180 Days")
+             .set_data_labels(decimal_places=3).set_y_axis(decimal_places=3).set_x_axis(decimal_places=3)
+             .set_secondary_y_axis(decimal_places=3))
+    objects = visual_json(chart)["visual"]["objects"]
+    for name, key in (("labels", "labelPrecision"), ("valueAxis", "labelPrecision"),
+                      ("categoryAxis", "labelPrecision"), ("y2Axis", "secLabelPrecision")):
+        assert objects[name][0]["properties"][key] == {"expr": {"Literal": {"Value": "3L"}}}, name

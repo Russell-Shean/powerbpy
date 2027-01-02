@@ -1092,10 +1092,10 @@ Plan:
    the schema's type doesn't predict it: labelDisplayUnits is an integer in
    the schema but Desktop wrote 1000D. `chart.set_columns(
    space_between_categories=)` writes L.
-   **Risk:** powerbpy writes `labelPrecision` (decimal_places in
-   set_data_labels / set_x_axis / set_y_axis / set_secondary_y_axis,
-   an integer in the schema) with D, unrecorded. Record a decimal-places
-   change next to settle it.
+   `y-axis-decimal-places` (09, value 2): `valueAxis.labelPrecision = 2L`.
+   The risk was real: powerbpy wrote decimal places with D (bug 28). Every
+   decimal_places setting now writes L (`chart._whole_number()`); page 5's
+   snapshot changed from 0D to 0L.
 5. [ ] Other column-only settings (schema): `layout` (clusteredGapSize, clusteredGapOverlaps,
    seriesOrderReversed ...), `dataPoint` borders and rounded corners
    (cornerRadius ...), one column's color (dataPoint, like line step 25).

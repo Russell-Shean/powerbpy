@@ -333,7 +333,7 @@ class _Chart(_Visual):
         return self._update("labels", {
             "show": show, "labelPosition": position,
             "labelDisplayUnits": None if display_units is None else DISPLAY_UNITS[display_units],
-            "labelPrecision": decimal_places,
+            "labelPrecision": _whole_number(decimal_places),
             "minimumOffset": minimum_offset,
             "optimizeLabelDisplay": None if minimum_offset is None else False,
             "fontSize": font_size,
@@ -625,8 +625,7 @@ class _Chart(_Visual):
         # Recorded (column_chart step 07): "Space between categories" 66% is categoryAxis.innerPadding = 66L,
         # a whole-number literal (L), unlike the D numbers recorded so far.
         return self._update("categoryAxis", {
-            "innerPadding": None if space_between_categories is None else literal(space_between_categories,
-                                                                                   suffix="L")})
+            "innerPadding": _whole_number(space_between_categories)})
 
     def _check_line_style_chart(self, what):
         chart_type = self.visual_json["visual"]["visualType"]
@@ -688,8 +687,14 @@ def _axis_properties(*, start, end, show, show_title, title_text, display_units,
     check_color("color", color)
     return {"start": start, "end": end, "show": show, "showAxisTitle": show_title, "titleText": title_text,
             "labelDisplayUnits": None if display_units is None else DISPLAY_UNITS[display_units],
-            "labelPrecision": decimal_places, "invertAxis": invert, "gridlineShow": show_gridlines,
+            "labelPrecision": _whole_number(decimal_places), "invertAxis": invert, "gridlineShow": show_gridlines,
             "fontSize": font_size, "labelColor": None if color is None else solid_color(color)}
+
+
+def _whole_number(value):
+    """A whole-number literal (suffix L), for the properties Desktop writes that way: labelPrecision
+    (column_chart step 09: Value decimal places 2 is 2L) and innerPadding (step 07). None stays None."""
+    return None if value is None else literal(value, suffix="L")
 
 
 def _check_display_units(display_units):
