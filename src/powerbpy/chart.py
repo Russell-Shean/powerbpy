@@ -435,6 +435,61 @@ class _Chart(_Visual):
         _check_bools(log_scale=log_scale)
         return self._update("valueAxis", {**properties, "logAxisScale": log_scale})
 
+    def set_secondary_y_axis(self, *,
+                             start=None,
+                             end=None,
+                             show=None,
+                             show_title=None,
+                             title_text=None,
+                             display_units=None,
+                             decimal_places=None,
+                             log_scale=None,
+                             font_size=None,
+                             color=None):
+        '''Format the secondary y axis of a line chart with a secondary_y_axis_var (Format visual > Visual >
+        Secondary y-axis)
+
+        Only the settings you pass are written; the rest keep their current values.
+
+        Parameters
+        ----------
+        start, end : int or float
+            The axis range: its minimum and maximum. By default Power BI fits the range to the data.
+        show : bool
+            Show or hide the axis.
+        show_title : bool
+            Show or hide the axis title.
+        title_text : str
+            The axis title.
+        display_units : str
+            "Auto", "None", "Thousands", "Millions", "Billions" or "Trillions".
+        decimal_places : int
+            Decimal places for the axis labels, 0 or more.
+        log_scale : bool
+            Use a logarithmic scale.
+        font_size : int or float
+            Text size of the axis labels, 8 to 60.
+        color : str
+            Color of the axis labels, as a hex code.
+
+        Returns
+        -------
+        The chart, so calls can be chained.
+        '''
+        if "Y2" not in self.visual_json["visual"]["query"]["queryState"]:
+            raise ValueError("This chart has no secondary y axis: add one with secondary_y_axis_var")
+        properties = _axis_properties(start=start, end=end, show=show, show_title=show_title,
+                                      title_text=title_text, display_units=display_units,
+                                      decimal_places=decimal_places, invert=None, show_gridlines=None,
+                                      font_size=font_size, color=color)
+        _check_bools(log_scale=log_scale)
+        properties["logAxisScale"] = log_scale
+        # Recorded (line_chart step 35): the secondary axis is its own object, y2Axis, whose properties are the
+        # valueAxis names with a "sec" prefix (secStart, secEnd), except show.
+        return self._update("y2Axis", {name if name == "show" else "sec" + name[0].upper() + name[1:]: value
+                                       for name, value in properties.items()
+                                       if name not in ("invertAxis", "gridlineShow")})
+
     def set_x_axis(self, *,
                    axis_type=None,
                    start=None,

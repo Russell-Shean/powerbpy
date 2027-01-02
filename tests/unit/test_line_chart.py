@@ -13,7 +13,8 @@ axis line with a theme color (Lines > Series > Color), and step 27 removed the
 secondary y axis and put Starting Size in Legend (Desktop then dropped the
 step 25 color, whose series was gone), step 29 colored the Large legend
 line with the hex code #4F6D89, step 31 made the Large line dashed, and step 33 removed the legend field and
-put Sales Last 180 Days back on the secondary y axis (Desktop chose Count for it). Replaying the committed
+put Sales Last 180 Days back on the secondary y axis (Desktop chose Count for it),
+and step 35 set the secondary y axis range to 0-5. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -521,3 +522,41 @@ def test_secondary_y_count_matches_desktop(data_page, visual_json):
     y = theirs["query"]["queryState"]["Y"]["projections"][0]
     y["queryRef"] = y["queryRef"].replace("CountNonNull(", "Sum(")  # left over from Desktop's first default
     assert visual_json(chart)["visual"]["query"] == theirs["query"]
+
+
+def test_secondary_y_axis_range_matches_desktop(data_page, visual_json):
+    # Step 35: Secondary y-axis > Range 0-5 -> a y2Axis object with secStart / secEnd.
+    theirs = desktop_visual(*STEPS_TO_33, "35-secondary-y-axis-range")["visual"]["objects"]["y2Axis"]
+    chart = data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days",
+                                     secondary_y_axis_start=0, secondary_y_axis_end=5)
+    assert visual_json(chart)["visual"]["objects"]["y2Axis"] == theirs
+    same = data_page.add_line_chart(**{**ARGS, "visual_id": "lc2"}, secondary_y_axis_var="Sales Last 180 Days")
+    same.set_secondary_y_axis(start=0, end=5)
+    assert visual_json(same)["visual"]["objects"]["y2Axis"] == theirs
+
+
+def test_set_secondary_y_axis_options(data_page, visual_json):
+    chart = data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days").set_secondary_y_axis(
+        show=True, show_title=False, title_text="Later sales", display_units="Thousands", decimal_places=1,
+        log_scale=False, font_size=12, color="#605E5C")
+    properties = visual_json(chart)["visual"]["objects"]["y2Axis"][0]["properties"]
+    assert {key: value["expr"]["Literal"]["Value"] for key, value in properties.items() if "expr" in value} == {
+        "show": "true", "secShowAxisTitle": "false", "secTitleText": "'Later sales'",
+        "secLabelDisplayUnits": "1000D", "secLabelPrecision": "1D", "secLogAxisScale": "false", "secFontSize": "12D"}
+    assert properties["secLabelColor"]["solid"]["color"]["expr"]["Literal"]["Value"] == "'#605E5C'"
+    assert "start" not in visual_json(chart)["visual"]["objects"]["valueAxis"][0]["properties"]
+
+
+def test_secondary_y_axis_needs_a_secondary_value(data_page):
+    with pytest.raises(ValueError, match="no secondary y axis"):
+        data_page.add_line_chart(**ARGS).set_secondary_y_axis(start=0)
+    with pytest.raises(ValueError, match="no secondary y axis"):
+        data_page.add_line_chart(**{**ARGS, "visual_id": "x"}, secondary_y_axis_end=5)
+
+
+@pytest.mark.parametrize("bad", [{"start": "0"}, {"start": 5, "end": 1}, {"log_scale": "no"}, {"font_size": 61},
+                                 {"color": "blue"}, {"display_units": "K"}])
+def test_set_secondary_y_axis_rejects_bad_values(data_page, bad):
+    chart = data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days")
+    with pytest.raises(ValueError):
+        chart.set_secondary_y_axis(**bad)

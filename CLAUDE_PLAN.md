@@ -898,6 +898,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 31-legend-series-large-dashed | Lines > Series: Large > Line style: Dashed | a second `lineStyles` entry, `lineStyle = 'dashed'`, with the step 29 data selector, after the whole-chart entry |
 | 32-noop | automatic no-op save | 0 changes |
 | 33-secondary-y-instead-of-legend | Starting Size removed from Legend, Sales Last 180 Days in Secondary y-axis | Y2 back, but **Desktop chose Count: Function 5 (CountNonNull), queryRef `CountNonNull(...)`, label "Count of ..."**. Desktop **kept** the Large line's dataPoint and lineStyles entries this time (step 27 dropped an orphaned one) |
+| 34-noop | automatic no-op save | 0 changes |
+| 35-secondary-y-axis-range | Secondary y-axis > Range: Minimum 0, Maximum 5 | a separate **`y2Axis`** object: `secStart = 0D`, `secEnd = 5D` (the valueAxis names with a "sec" prefix, as the schema lists) |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -956,8 +958,9 @@ parameters from constants):
 11. [x] `legend-series-large-dashed` (step 31): one line's style is a
    lineStyles entry with that line's selector. Not recorded yet: which other
    lineStyles properties Desktop offers per line (width, markers are
-   assumed), secondary axis formatting (y2Axis), numeric or date legend
-   values.
+   assumed), numeric or date legend values.
+12. [x] `secondary-y-instead-of-legend` (step 33) and
+   `secondary-y-axis-range` (step 35): the secondary axis is `y2Axis`.
 **Microsoft's report theme schema lists every formatting option.**
 `reportThemeSchema-<version>.json` in github.com/microsoft/powerbi-desktop-samples
 ("Report Theme JSON Schema", one file per Desktop release; 2.161 matches our
@@ -1024,6 +1027,11 @@ Done (2027-01-01):
   CountNonNull, and keeps that queryRef after the user picks Sum. Value
   labels now say "Count of ..." for CountNonNull (`chart._display_name()`),
   as Desktop does; the step 33 query matches exactly.
+- [x] `chart.set_secondary_y_axis(start, end, show, show_title, title_text,
+  display_units, decimal_places, log_scale, font_size, color)` (y2Axis,
+  "sec" names; every name checked against the schema) and
+  `add_line_chart(secondary_y_axis_start=, secondary_y_axis_end=)`. Refused
+  without a secondary value. Matches step 35 exactly.
 - [ ] **Question for the user:** powerbpy's `"Count"` writes Function 2,
   but Desktop's Count menu item is CountNonNull (Function 5). Should
   `"Count"` mean Desktop's Count (5)? That would change what existing

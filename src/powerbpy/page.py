@@ -231,6 +231,8 @@ class _Page:
                        line_width=None,
                        y_axis_start=None,
                        y_axis_end=None,
+                       secondary_y_axis_start=None,
+                       secondary_y_axis_end=None,
                        visual_title=None,
                        x_axis_title=None,
                        y_axis_title=None,
@@ -293,6 +295,9 @@ class _Page:
         y_axis_start, y_axis_end : int or float
             A fixed y axis range (minimum and maximum). By default Power BI fits the range to the data. For more
             axis settings, call set_y_axis() on the returned chart.
+        secondary_y_axis_start, secondary_y_axis_end : int or float
+            A fixed range for the secondary y axis (needs secondary_y_axis_var). For more settings, call
+            set_secondary_y_axis() on the returned chart.
         visual_title : str
             The title above the chart.
         x_axis_title : str
@@ -343,11 +348,14 @@ class _Page:
                               parent_group_id=parent_group_id,
                               alt_text=alt_text)
         self.visuals.append(chart)
-        return (chart.set_legend(show=show_legend, position=legend_position)
-                .set_markers(show=show_markers)
-                .set_data_labels(show=show_data_labels)
-                .set_lines(width=line_width)
-                .set_y_axis(start=y_axis_start, end=y_axis_end))
+        chart.set_legend(show=show_legend, position=legend_position) \
+             .set_markers(show=show_markers) \
+             .set_data_labels(show=show_data_labels) \
+             .set_lines(width=line_width) \
+             .set_y_axis(start=y_axis_start, end=y_axis_end)
+        if secondary_y_axis_start is not None or secondary_y_axis_end is not None:
+            chart.set_secondary_y_axis(start=secondary_y_axis_start, end=secondary_y_axis_end)
+        return chart
 
     # pylint: disable=too-many-arguments
     def add_text_box(self,

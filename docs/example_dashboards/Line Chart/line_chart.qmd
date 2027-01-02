@@ -77,6 +77,7 @@ These arguments to `add_line_chart()` cover the usual formatting:
 | `show_data_labels` | Data labels: on/off |
 | `line_width` | Lines: width |
 | `y_axis_start`, `y_axis_end` | Y-axis: range (minimum and maximum) |
+| `secondary_y_axis_start`, `secondary_y_axis_end` | Secondary y-axis: range |
 
 For more, call a `set_...()` method on the chart. Each one writes only the
 settings you pass, and returns the chart, so calls can be chained:
@@ -96,6 +97,7 @@ settings you pass, and returns the chart, so calls can be chained:
     .set_data_labels(show=True, display_units="Thousands", decimal_places=0)
     .set_lines(width=4, style="dashed")
     .set_y_axis(start=0, display_units="Thousands", show_gridlines=False)
+    .set_secondary_y_axis(start=0, display_units="Thousands")
     .set_x_axis(font_size=14)
     .set_series_color("colony_added", "#D64550"))
 ```
@@ -107,12 +109,14 @@ settings you pass, and returns the chart, so calls can be chained:
 | `set_data_labels()` | show, position, display units, decimal places, minimum offset, font size, color, bold, italic, underline |
 | `set_lines()` | width, style (solid, dashed, dotted), interpolation (linear, step, smooth), color, shade area; all lines or one (`series=`) |
 | `set_y_axis()` | range, show, title (show and text), display units, decimal places, log scale, invert, gridlines, font size, color |
+| `set_secondary_y_axis()` | range, show, title (show and text), display units, decimal places, log scale, font size, color |
 | `set_x_axis()` | type (continuous or categorical), range, show, title (show and text), concatenate labels, display units, decimal places, invert, gridlines, font size, color |
 | `set_series_color()` | the color of one line, as a hex code |
 
 `set_legend()`, `set_data_labels()`, `set_x_axis()` and `set_y_axis()` work on every chart
 `add_chart()` makes. `set_markers()` and `set_lines()` work on line, area and
-line-and-column combo charts.
+line-and-column combo charts. `set_secondary_y_axis()` needs a chart with a
+`secondary_y_axis_var`.
 
 `set_series_color()` picks one line. On a chart without a legend field, name
 the line by its column (`y_axis_var` or `secondary_y_axis_var`). On a chart
