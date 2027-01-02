@@ -995,11 +995,13 @@ Remaining before merging `line-chart`:
   quartodoc 0.11.1 crashes with griffe 2, so the docs workflow pins
   `griffe<2`.
 - [x] Merge into `succum-to-claud` (the user's choice), not main.
-- [x] Coverage 100% (`tests/unit/test_rare_paths.py`), which found bug 27. Checked against step
-  13. `test_whole_recorded_chart_matches_desktop` builds everything recorded
-  so far in one `add_line_chart()` call and compares with Desktop's saved
-  visual: the query and every formatting object match (only the axis titles
-  differ, because they weren't typed in Desktop).
+- [x] Coverage 100% (`tests/unit/test_rare_paths.py`), which found bug 27.
+- [x] Page 5 baseline approved (run 53167907198); merged (0e767e7).
+
+Whole-chart check: `test_whole_recorded_chart_matches_desktop` builds
+everything recorded through step 13 in one `add_line_chart()` call and
+compares with Desktop's saved visual: the query and every formatting object
+match (only the axis titles differ, because they weren't typed in Desktop).
 
 From these: the shared setters (`set_legend`, `set_markers`,
 `set_data_labels`, `set_lines`), written by hand on `_Visual`/`_Chart` with
