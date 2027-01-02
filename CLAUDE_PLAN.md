@@ -890,6 +890,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 23-x-axis-font-size-14 | X-axis > Values > Text size 14 | `categoryAxis.fontSize = 14D`: the first recorded font size, in the format every setter already writes |
 | 24-noop | automatic no-op save | 0 changes |
 | 25-line-color-one-series | Lines > Series: Sum of Sales Last 180 Days > Color, a preset | **`dataPoint.fill`** (not lineStyles), selector `{"metadata": <the series' queryRef>}`; a preset is `ThemeDataColor` ColorId 5, Percent -0.25 |
+| 26-noop | automatic no-op save | 0 changes |
+| 27-legend-instead-of-secondary-y | Y2 field removed, Starting Size in Legend | Y2 well removed, Series well added (same shape as step 07); the filter entry changed to Starting Size; **Desktop dropped the step 25 dataPoint entry itself**, because its series was gone |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same

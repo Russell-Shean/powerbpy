@@ -1,0 +1,8 @@
+baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json
+  - /filterConfig/filters/2/field/Aggregation (was {"Expression": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Sales Last 180 Days"}}, "Function": 0})
+  + /filterConfig/filters/2/field/Column = {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Starting Size"}
+  ~ /filterConfig/filters/2/name: "12d101e5e99dda081b0c" -> "1fd1cd210192d6dc2407"
+  ~ /filterConfig/filters/2/type: "Advanced" -> "Categorical"
+  - /visual/objects/dataPoint (was [{"properties": {"fill": {"solid": {"color": {"expr": {"ThemeDataColor": {"ColorId": 5, "Percent": -0.25}}}}}}, "selector": {"metadata": "CountNonNull(sales_fin...)
+  + /visual/query/queryState/Series = {"projections": [{"field": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Starting Size"}}, "nativeQueryRef": "Startin...
+  - /visual/query/queryState/Y2 (was {"projections": [{"field": {"Aggregation": {"Expression": {"Column": {"Expression": {"SourceRef": {"Entity": "sales_final_dataset"}}, "Property": "Sales Last 18...)

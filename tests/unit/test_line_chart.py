@@ -9,7 +9,9 @@ their display units to Thousands and their minimum offset to 0, step 17
 set the line width to 5, and step 19 removed the Legend field and added a
 secondary y axis (Desktop refuses one while Legend has a field), step 21
 set the y axis range to 0-5000, step 23 set the x axis text size to 14, and step 25 colored the secondary y
-axis line with a theme color (Lines > Series > Color). Replaying the committed
+axis line with a theme color (Lines > Series > Color), and step 27 removed the
+secondary y axis and put Starting Size in Legend (Desktop then dropped the
+step 25 color, whose series was gone). Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -429,3 +431,16 @@ def test_set_series_color_refuses_legend_charts(data_page):
     with pytest.raises(ValueError, match="legend field"):
         data_page.add_line_chart(**ARGS, series_var="Starting Size").set_series_color("Sales First 180 Days",
                                                                                      "#D64550")
+
+
+STEPS_TO_27 = (*STEPS_TO_25, "27-legend-instead-of-secondary-y")
+
+
+def test_legend_after_secondary_y_matches_desktop(data_page, visual_json):
+    theirs = desktop_visual(*STEPS_TO_27)["visual"]
+    assert "Y2" not in theirs["query"]["queryState"] and "dataPoint" not in theirs["objects"]
+    chart = data_page.add_line_chart(**ARGS, series_var="Starting Size")
+    ours = visual_json(chart)["visual"]["query"]
+    projection = theirs["query"]["queryState"]["Y"]["projections"][0]
+    projection["queryRef"] = projection["queryRef"].replace("CountNonNull(", "Sum(")  # Desktop's quirk
+    assert ours == theirs["query"]

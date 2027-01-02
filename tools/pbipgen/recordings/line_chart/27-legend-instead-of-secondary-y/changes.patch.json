@@ -1,0 +1,60 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/d77f171a4ae76bd67445/visual.json": [
+    {
+      "op": "remove",
+      "path": "/filterConfig/filters/2/field/Aggregation"
+    },
+    {
+      "op": "add",
+      "path": "/filterConfig/filters/2/field/Column",
+      "value": {
+        "Expression": {
+          "SourceRef": {
+            "Entity": "sales_final_dataset"
+          }
+        },
+        "Property": "Starting Size"
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/filterConfig/filters/2/name",
+      "value": "1fd1cd210192d6dc2407"
+    },
+    {
+      "op": "replace",
+      "path": "/filterConfig/filters/2/type",
+      "value": "Categorical"
+    },
+    {
+      "op": "remove",
+      "path": "/visual/objects/dataPoint"
+    },
+    {
+      "op": "add",
+      "path": "/visual/query/queryState/Series",
+      "value": {
+        "projections": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "sales_final_dataset"
+                  }
+                },
+                "Property": "Starting Size"
+              }
+            },
+            "queryRef": "sales_final_dataset.Starting Size",
+            "nativeQueryRef": "Starting Size"
+          }
+        ]
+      }
+    },
+    {
+      "op": "remove",
+      "path": "/visual/query/queryState/Y2"
+    }
+  ]
+}
