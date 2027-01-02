@@ -13,6 +13,7 @@ from powerbpy._pbi_json import (
     column,
     column_projection,
     comparison,
+    literal,
     literal_value,
     projection,
     solid_color,
@@ -43,6 +44,9 @@ DISPLAY_UNITS = {"Auto": 0, "None": 1, "Thousands": 1000, "Millions": 1000000,
 # Line settings, also in lineStyles (recorded: Width 5 is written as
 # lineStyles.strokeWidth = 5D, line_chart step 17). Choices from the report theme schema.
 LINE_STYLES = ("solid", "dashed", "dotted")
+# Column and bar chart types (the layouts of add_column_chart() / add_bar_chart()).
+COLUMN_AND_BAR_CHART_TYPES = ("clusteredColumnChart", "columnChart", "hundredPercentStackedColumnChart",
+                              "clusteredBarChart", "barChart", "hundredPercentStackedBarChart")
 # X axis type: Format pane names to the schema's values (categoryAxis.axisType).
 AXIS_TYPES = {"Continuous": "Scalar", "Categorical": "Categorical"}
 LINE_INTERPOLATIONS = ("linear", "smooth", "step")
@@ -594,6 +598,35 @@ class _Chart(_Visual):
             raise ValueError(f"series must be one of the chart's value columns ({', '.join(query_refs)}), "
                              f"not {series!r}")
         return {"metadata": query_refs[series]}
+
+    def set_columns(self, *, space_between_categories=None):
+        '''Format the columns (or bars) of a column or bar chart (Format visual > Visual > Columns > Layout)
+
+        Only the settings you pass are written; the rest keep their current values.
+
+        Parameters
+        ----------
+        space_between_categories : int
+            The gap between neighbouring categories' columns, as a percentage (0 to 100) of the space each
+            category has. Power BI's default is about 20.
+
+        Returns
+        -------
+        The chart, so calls can be chained.
+        '''
+        chart_type = self.visual_json["visual"]["visualType"]
+        if chart_type not in COLUMN_AND_BAR_CHART_TYPES:
+            raise ValueError(f"set_columns() is for column and bar charts, not {chart_type}")
+        if space_between_categories is not None and (
+                isinstance(space_between_categories, bool) or not isinstance(space_between_categories, int)
+                or not 0 <= space_between_categories <= 100):
+            raise ValueError("space_between_categories must be a whole number from 0 to 100, "
+                             f"not {space_between_categories!r}")
+        # Recorded (column_chart step 07): "Space between categories" 66% is categoryAxis.innerPadding = 66L,
+        # a whole-number literal (L), unlike the D numbers recorded so far.
+        return self._update("categoryAxis", {
+            "innerPadding": None if space_between_categories is None else literal(space_between_categories,
+                                                                                   suffix="L")})
 
     def _check_line_style_chart(self, what):
         chart_type = self.visual_json["visual"]["visualType"]

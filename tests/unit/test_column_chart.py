@@ -3,7 +3,8 @@
 tools/pbipgen/recordings/column_chart holds what Desktop saved (see its
 session.json): step 03 added a Clustered column chart with Name on the X-axis
 and Sales First 180 Days on the Y-axis, which Desktop summarised with Count;
-step 05 changed it to a Stacked column chart.
+step 05 changed it to a Stacked column chart, and step 07 set Space between
+categories to 66%.
 """
 
 # pylint: disable=missing-function-docstring
@@ -96,3 +97,27 @@ def test_stacked_column_chart_matches_desktop(data_page, visual_json):
     ours = visual_json(chart)["visual"]
     assert ours["visualType"] == theirs["visualType"] == "columnChart"
     assert ours["query"] == theirs["query"]
+
+
+def test_space_between_categories_matches_desktop(data_page, visual_json):
+    # Step 07: Space between categories 66% -> categoryAxis.innerPadding = 66L (a whole-number literal).
+    theirs = desktop_visual("03-add-clustered-column-chart", "05-change-to-stacked-column",
+                            "07-space-between-categories")["visual"]["objects"]["categoryAxis"][0]["properties"]
+    chart = data_page.add_column_chart(**ARGS, layout="stacked").set_columns(space_between_categories=66)
+    ours = visual_json(chart)["visual"]["objects"]["categoryAxis"][0]["properties"]
+    assert {key: value for key, value in ours.items() if key != "titleText"} == theirs
+    assert theirs["innerPadding"] == {"expr": {"Literal": {"Value": "66L"}}}
+
+
+def test_set_columns_works_on_bar_charts_only_among_charts(data_page, visual_json):
+    bar_chart = data_page.add_bar_chart(**ARGS).set_columns(space_between_categories=0)
+    assert visual_json(bar_chart)["visual"]["objects"]["categoryAxis"][0]["properties"]["innerPadding"] == {
+        "expr": {"Literal": {"Value": "0L"}}}
+    with pytest.raises(ValueError, match="column and bar charts, not lineChart"):
+        data_page.add_line_chart(**{**ARGS, "visual_id": "lc"}).set_columns(space_between_categories=10)
+
+
+@pytest.mark.parametrize("bad", [101, -1, 20.5, True, "20"])
+def test_set_columns_rejects_bad_values(data_page, bad):
+    with pytest.raises(ValueError, match="space_between_categories"):
+        data_page.add_column_chart(**ARGS).set_columns(space_between_categories=bad)

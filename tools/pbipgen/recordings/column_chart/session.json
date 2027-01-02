@@ -58,6 +58,26 @@
       "time": "2027-01-02T22:59:03",
       "changes": 3,
       "noise": 0
+    },
+    {
+      "number": 6,
+      "folder": "06-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-02T23:01:26",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 7,
+      "folder": "07-space-between-categories",
+      "kind": "change",
+      "note": "Format visual > Visual > Columns > Layout: Space between categories set to 66% (the user's value); nothing else changed",
+      "time": "2027-01-02T23:03:41",
+      "changes": 1,
+      "noise": 0
     }
   ]
 }

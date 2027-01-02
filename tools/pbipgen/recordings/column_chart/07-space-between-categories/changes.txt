@@ -1,0 +1,2 @@
+baseline.Report/definition/pages/page1/visuals/024b94553e0c9b5080b1/visual.json
+  + /visual/objects = {"categoryAxis": [{"properties": {"innerPadding": {"expr": {"Literal": {"Value": "66L"}}}}}]}

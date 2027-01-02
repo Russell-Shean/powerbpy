@@ -1087,11 +1087,19 @@ Plan:
    filters' random names). So the layouts differ only in visualType, and
    the stacked type name is confirmed. Bar charts aren't recorded; their
    types come from the schema.
-4. [ ] Column-only settings (schema): `categoryAxis.innerPadding` (space
-   between categories), `layout` (clusteredGapSize, clusteredGapOverlaps,
+4. [x] `space-between-categories` (07, 66%): `categoryAxis.innerPadding =
+   66L`, **a whole-number literal (L)**. The suffix is per property and
+   the schema's type doesn't predict it: labelDisplayUnits is an integer in
+   the schema but Desktop wrote 1000D. `chart.set_columns(
+   space_between_categories=)` writes L.
+   **Risk:** powerbpy writes `labelPrecision` (decimal_places in
+   set_data_labels / set_x_axis / set_y_axis / set_secondary_y_axis,
+   an integer in the schema) with D, unrecorded. Record a decimal-places
+   change next to settle it.
+5. [ ] Other column-only settings (schema): `layout` (clusteredGapSize, clusteredGapOverlaps,
    seriesOrderReversed ...), `dataPoint` borders and rounded corners
    (cornerRadius ...), one column's color (dataPoint, like line step 25).
-5. [ ] Check the shared setters against column recordings (legend, labels,
+6. [ ] Check the shared setters against column recordings (legend, labels,
    axes), then the test dashboard, docs page and Desktop CI render, as for
    the line chart.
 
