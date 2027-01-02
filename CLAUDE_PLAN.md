@@ -1064,6 +1064,28 @@ From these: the shared setters (`set_legend`, `set_markers`,
 `_pbi_json` until the Phase 3 generator can write them; `add_line_chart()`
 then gains matching arguments.
 
+### Feature 2: column and bar charts (branch `column-chart`, recordings/column_chart)
+
+Chosen by the user on 2027-01-02 (over pie/donut, matrix, or improving an
+existing visual). Goal: `add_column_chart()` / `add_bar_chart()` as thin
+wrappers like `add_line_chart()`, reusing the `_Chart` setters (legend, data
+labels, axes, series colors), each checked against a recording.
+
+Plan:
+1. [ ] `new --refresh`: the same baseline as line_chart (sales CSV + empty
+   page), with its automatic no-op save.
+2. [ ] `add-clustered-column-chart`: Name on X-axis, Sales First 180 Days on
+   Y-axis. What visualType does Desktop write (`clusteredColumnChart`?
+   powerbpy's `add_chart` docs say `columnChart`), and does the Y value get
+   Count or Sum?
+3. [ ] A clustered bar chart, and stacked variants, if their JSON differs
+   only in visualType (the schema lists the types).
+4. [ ] Column-only settings: gap width / spacing, total labels for stacked
+   charts, one column's color (dataPoint, like line step 25).
+5. [ ] Check the shared setters against column recordings (legend, labels,
+   axes), then the test dashboard, docs page and Desktop CI render, as for
+   the line chart.
+
 ## Part 4: The committed `test_dashboard/` sample
 
 - [x] **Removed.** `git rm -r test_dashboard`, and `test_dashboard/` is ignored
