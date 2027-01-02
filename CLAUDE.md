@@ -62,6 +62,12 @@ into `test_dashboard/`, which is git-ignored.
 - `--update-snapshots` on Windows rewrites every snapshot's line endings: restore
   with `git checkout HEAD -- tests/snapshots` and copy in only the files that
   really changed (LF endings).
+- Colors in the public API are hex codes only (the user's decision,
+  2027-01-02). Don't add theme-color arguments, even where Desktop writes a
+  `ThemeDataColor`: write the hex code in the same place with `solid_color()`.
+  `theme_color()` is only for powerbpy's own defaults (button text, Sankey
+  links). Open question: visuals made in Desktop store theme colors (see the
+  GitHub issue #35).
 - Renamed arguments keep the old name working through `_helpers.renamed_argument()`
   (DeprecationWarning).
 - The template (`src/powerbpy/dashboard_resources/`) was made with Power BI Desktop

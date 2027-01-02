@@ -118,6 +118,11 @@ line-and-column combo charts.
 `secondary_y_axis_var`). It doesn't work yet on charts split by a legend field
 (`series_var`). `set_lines(color=...)` colors every line at once.
 
+Colors are always hex codes, such as `"#D64550"`. Power BI Desktop's color
+picker also offers report theme colors, and saves those as a theme color number
+and shade. powerbpy doesn't accept theme colors, by design: a hex code always
+means the same color, whatever theme the report uses.
+
 Invalid values raise a `ValueError` when you call the method, instead of
 producing a report Power BI refuses to open. Examples: an unknown legend
 position, a font size outside 8-60, or a range whose minimum is above its
