@@ -8,7 +8,8 @@ step 11 turned markers on, step 13 turned data labels on, and step 15 set
 their display units to Thousands and their minimum offset to 0, step 17
 set the line width to 5, and step 19 removed the Legend field and added a
 secondary y axis (Desktop refuses one while Legend has a field), step 21
-set the y axis range to 0-5000, and step 23 set the x axis text size to 14. Replaying the committed
+set the y axis range to 0-5000, step 23 set the x axis text size to 14, and step 25 colored the secondary y
+axis line with a theme color (Lines > Series > Color). Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -364,3 +365,57 @@ def test_set_x_axis_options(data_page, visual_json):
 def test_set_x_axis_rejects_bad_values(data_page, bad):
     with pytest.raises(ValueError):
         data_page.add_line_chart(**ARGS).set_x_axis(**bad)
+
+
+STEPS_TO_25 = (*STEPS_TO_19, "21-y-axis-range", "23-x-axis-font-size-14", "25-line-color-one-series")
+
+
+def test_series_color_matches_desktop(data_page, visual_json):
+    # Step 25: one line's color is dataPoint.fill, selected by the series' queryRef.
+    chart = data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days")
+    chart.set_series_color("Sales Last 180 Days", theme_color=5, shade=-0.25)
+    theirs = desktop_visual(*STEPS_TO_25)["visual"]["objects"]["dataPoint"]
+    ours = visual_json(chart)["visual"]["objects"]["dataPoint"]
+    # Desktop's selector uses its CountNonNull queryRef (the quirk in test_line_chart_query_matches_desktop);
+    # ours uses our own queryRef, so it names the same projection.
+    assert theirs[0]["selector"] == {"metadata": "CountNonNull(sales_final_dataset.Sales Last 180 Days)"}
+    theirs[0]["selector"] = {"metadata": "Sum(sales_final_dataset.Sales Last 180 Days)"}
+    assert ours == theirs
+    query = visual_json(chart)["visual"]["query"]["queryState"]
+    assert ours[0]["selector"]["metadata"] == query["Y2"]["projections"][0]["queryRef"]
+
+
+def test_series_color_per_series_and_merging(data_page, visual_json):
+    chart = (data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days")
+             .set_series_color("Sales First 180 Days", "#D64550")
+             .set_series_color("Sales Last 180 Days", theme_color=0)
+             .set_series_color("Sales First 180 Days", "#118DFF")
+             .set_lines(width=3))
+    objects = visual_json(chart)["visual"]["objects"]
+    assert [(entry["selector"]["metadata"], entry["properties"]["fill"]) for entry in objects["dataPoint"]] == [
+        ("Sum(sales_final_dataset.Sales First 180 Days)",
+         {"solid": {"color": {"expr": {"Literal": {"Value": "'#118DFF'"}}}}}),
+        ("Sum(sales_final_dataset.Sales Last 180 Days)",
+         {"solid": {"color": {"expr": {"ThemeDataColor": {"ColorId": 0, "Percent": 0}}}}}),
+    ]
+    assert "selector" not in objects["lineStyles"][0]
+
+
+@pytest.mark.parametrize(("args", "kwargs", "message"), [
+    (("Sales First 180 Days",), {}, "either color"),
+    (("Sales First 180 Days", "#D64550"), {"theme_color": 1}, "either color"),
+    (("Name", "#D64550"), {}, "value columns"),
+    (("Sales First 180 Days", "red"), {}, "color"),
+    (("Sales First 180 Days",), {"theme_color": -1}, "theme_color"),
+    (("Sales First 180 Days",), {"theme_color": True}, "theme_color"),
+    (("Sales First 180 Days",), {"theme_color": 2, "shade": 2}, "shade"),
+])
+def test_set_series_color_rejects_bad_values(data_page, args, kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        data_page.add_line_chart(**ARGS).set_series_color(*args, **kwargs)
+
+
+def test_set_series_color_refuses_legend_charts(data_page):
+    with pytest.raises(ValueError, match="legend field"):
+        data_page.add_line_chart(**ARGS, series_var="Starting Size").set_series_color("Sales First 180 Days",
+                                                                                     "#D64550")

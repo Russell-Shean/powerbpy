@@ -179,18 +179,22 @@ class _Visual:
             objects[name] = [entry]
         return entry
 
-    def update_object(self, name, properties, *, container=False):
+    def update_object(self, name, properties, *, selector=None, container=False):
         """Add or change properties of a formatting object, keeping the ones already set.
 
-        Like ``set_object()`` for the object's entry without a selector, but
-        merges: properties not named here stay as they are. Returns the entry.
+        Like ``set_object()``, but merges into the object's entry with this
+        ``selector`` (None: the entry without one, for the whole visual):
+        properties not named here stay as they are. Returns the entry.
         """
         objects = self.visual_json["visual"]["visualContainerObjects" if container else "objects"]
         entries = objects.setdefault(name, [])
-        entry = next((item for item in entries if "selector" not in item), None)
+        entry = next((item for item in entries if item.get("selector") == selector), None)
         if entry is None:
-            entry = {"properties": {}}
-            entries.insert(0, entry)
+            entry = object_entry({}, selector=selector)
+            if selector is None:
+                entries.insert(0, entry)
+            else:
+                entries.append(entry)
         entry["properties"].update(object_entry(properties)["properties"])
         return entry
 

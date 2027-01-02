@@ -96,7 +96,8 @@ settings you pass, and returns the chart, so calls can be chained:
     .set_data_labels(show=True, display_units="Thousands", decimal_places=0)
     .set_lines(width=4, style="dashed")
     .set_y_axis(start=0, display_units="Thousands", show_gridlines=False)
-    .set_x_axis(font_size=14))
+    .set_x_axis(font_size=14)
+    .set_series_color("colony_added", "#D64550"))
 ```
 
 | Method | Settings |
@@ -107,10 +108,15 @@ settings you pass, and returns the chart, so calls can be chained:
 | `set_lines()` | width, style (solid, dashed, dotted), interpolation (linear, step, smooth), color, shade area |
 | `set_y_axis()` | range, show, title (show and text), display units, decimal places, log scale, invert, gridlines, font size, color |
 | `set_x_axis()` | type (continuous or categorical), range, show, title (show and text), concatenate labels, display units, decimal places, invert, gridlines, font size, color |
+| `set_series_color()` | the color of one line: a hex code, or a theme color and shade |
 
 `set_legend()`, `set_data_labels()`, `set_x_axis()` and `set_y_axis()` work on every chart
 `add_chart()` makes. `set_markers()` and `set_lines()` work on line, area and
 line-and-column combo charts.
+
+`set_series_color()` names the line by its column (`y_axis_var` or
+`secondary_y_axis_var`). It doesn't work yet on charts split by a legend field
+(`series_var`). `set_lines(color=...)` colors every line at once.
 
 Invalid values raise a `ValueError` when you call the method, instead of
 producing a report Power BI refuses to open. Examples: an unknown legend

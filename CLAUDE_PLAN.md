@@ -888,6 +888,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 21-y-axis-range | Y-axis > Range: Minimum 0, Maximum 5000 | `valueAxis.start = 0D`, `valueAxis.end = 5000D` (the object powerbpy already uses for the axis title) |
 | 22-noop | automatic no-op save | 0 changes |
 | 23-x-axis-font-size-14 | X-axis > Values > Text size 14 | `categoryAxis.fontSize = 14D`: the first recorded font size, in the format every setter already writes |
+| 24-noop | automatic no-op save | 0 changes |
+| 25-line-color-one-series | Lines > Series: Sum of Sales Last 180 Days > Color, a preset | **`dataPoint.fill`** (not lineStyles), selector `{"metadata": <the series' queryRef>}`; a preset is `ThemeDataColor` ColorId 5, Percent -0.25 |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -937,8 +939,12 @@ parameters from constants):
 6. [x] `secondary-y` (step 19): it stays a `lineChart` with a `Y2` well.
    Formatting the secondary axis (`y2Axis` object) isn't recorded yet.
 7. [x] `y-axis-range` (step 21).
-8. [x] `x-axis-font-size-14` (step 23). Not recorded yet: secondary axis
-   formatting (y2Axis), per-series settings (selectors).
+8. [x] `x-axis-font-size-14` (step 23).
+9. [x] `line-color-one-series` (step 25): per-series settings use a
+   `{"metadata": queryRef}` selector. Not recorded yet: a series of a legend
+   field (probably a data selector on the field's value), per-series line
+   width/style/markers (probably lineStyles with the same selector),
+   secondary axis formatting (y2Axis).
 **Microsoft's report theme schema lists every formatting option.**
 `reportThemeSchema-<version>.json` in github.com/microsoft/powerbi-desktop-samples
 ("Report Theme JSON Schema", one file per Desktop release; 2.161 matches our
@@ -991,6 +997,10 @@ Done (2027-01-01):
   font_size, color)` (categoryAxis; any chart). The checks shared with
   set_y_axis() are in `_axis_properties()`. Font size matches step 23, and a
   test checks that every setter writes font sizes in that format.
+- [x] `chart.set_series_color(series, color=None, *, theme_color=None,
+  shade=0)`: dataPoint.fill with the series' queryRef as selector, a hex code
+  or a theme color. `_Visual.update_object(selector=)` merges per selector.
+  Refuses legend-field charts (not recorded). Matches step 25.
 
 Remaining before merging `line-chart`:
 - [x] Page 5 of the test dashboard has a line chart (secondary y axis,
