@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>column_chart: 00-baseline -&gt; 01-noop</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem;max-width:80rem}table{border-collapse:collapse;width:100%;margin-bottom:1.5rem}td,th{border:1px solid #ccc;padding:.3rem .5rem;text-align:left;vertical-align:top}code{white-space:pre-wrap;word-break:break-all}.add{background:#e6ffed}.remove{background:#ffeef0}.replace{background:#fff8c5}figure{display:inline-block;margin:0 1rem 1rem 0}img{max-width:38rem;border:1px solid #ccc}</style></head><body>
+<h1>column_chart: 00-baseline -&gt; 01-noop</h1>
+<p>12 change(s); 0 known Desktop noise change(s) hidden.</p>
+<h2><code>baseline.Report/definition.pbir</code></h2>
+<table><tr><th></th><th>Pointer</th><th>Before</th><th>After</th></tr>
+<tr class="remove"><td>-</td><td><code>/datasetReference/byConnection</code></td><td><code>null</code></td><td><code></code></td></tr>
+</table>
+<h2><code>baseline.Report/definition/pages/page1/page.json</code></h2>
+<table><tr><th></th><th>Pointer</th><th>Before</th><th>After</th></tr>
+<tr class="replace"><td>~</td><td><code>/$schema</code></td><td><code>&quot;https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/1.2.0/schema.json&quot;</code></td><td><code>&quot;https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.2.0/schema.json&quot;</code></td></tr>
+<tr class="remove"><td>-</td><td><code>/objects</code></td><td><code>{}</code></td><td><code></code></td></tr>
+</table>
+<h2><code>baseline.Report/definition/report.json</code></h2>
+<table><tr><th></th><th>Pointer</th><th>Before</th><th>After</th></tr>
+<tr class="replace"><td>~</td><td><code>/$schema</code></td><td><code>&quot;https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/1.2.0/schema.json&quot;</code></td><td><code>&quot;https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/3.5.0/schema.json&quot;</code></td></tr>
+<tr class="remove"><td>-</td><td><code>/layoutOptimization</code></td><td><code>&quot;None&quot;</code></td><td><code></code></td></tr>
+<tr class="add"><td>+</td><td><code>/linguisticSchemaSyncVersion</code></td><td><code></code></td><td><code>2</code></td></tr>
+<tr class="remove"><td>-</td><td><code>/resourcePackages/1</code></td><td><code>{&quot;items&quot;: [], &quot;name&quot;: &quot;RegisteredResources&quot;, &quot;type&quot;: &quot;RegisteredResources&quot;}</code></td><td><code></code></td></tr>
+<tr class="add"><td>+</td><td><code>/settings/useEnhancedTooltips</code></td><td><code></code></td><td><code>false</code></td></tr>
+<tr class="replace"><td>~</td><td><code>/themeCollection/baseTheme/reportVersionAtImport</code></td><td><code>&quot;5.59&quot;</code></td><td><code>{&quot;page&quot;: &quot;1.3.95&quot;, &quot;report&quot;: &quot;2.0.95&quot;, &quot;visual&quot;: &quot;1.8.95&quot;}</code></td></tr>
+</table>
+<h2><code>baseline.SemanticModel/definition.pbism</code></h2>
+<table><tr><th></th><th>Pointer</th><th>Before</th><th>After</th></tr>
+<tr class="replace"><td>~</td><td><code>/version</code></td><td><code>&quot;4.0&quot;</code></td><td><code>&quot;4.2&quot;</code></td></tr>
+</table>
+<h2><code>baseline.SemanticModel/definition/database.tmdl</code></h2>
+<table><tr><th></th><th>Pointer</th><th>Before</th><th>After</th></tr>
+<tr class="replace"><td>~</td><td><code>/database/compatibilityLevel</code></td><td><code>&quot;1567&quot;</code></td><td><code>&quot;1606&quot;</code></td></tr>
+</table>
+<h2><code>baseline.SemanticModel/definition/model.tmdl</code></h2>
+<table><tr><th></th><th>Pointer</th><th>Before</th><th>After</th></tr>
+<tr class="remove"><td>-</td><td><code>/annotation:PBIDesktopVersion</code></td><td><code>{&quot;=&quot;: &quot;2.137.952.0 (24.10)&quot;}</code></td><td><code></code></td></tr>
+</table>
+</body></html>

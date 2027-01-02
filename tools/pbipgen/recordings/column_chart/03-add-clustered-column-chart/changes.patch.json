@@ -1,0 +1,130 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/024b94553e0c9b5080b1/visual.json": [
+    {
+      "op": "add",
+      "path": "",
+      "value": {
+        "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+        "name": "024b94553e0c9b5080b1",
+        "position": {
+          "x": 9.448891554591802,
+          "y": 0,
+          "z": 0,
+          "height": 720.0055364598953,
+          "width": 961.8971602574454,
+          "tabOrder": 0
+        },
+        "visual": {
+          "visualType": "clusteredColumnChart",
+          "query": {
+            "queryState": {
+              "Category": {
+                "projections": [
+                  {
+                    "field": {
+                      "Column": {
+                        "Expression": {
+                          "SourceRef": {
+                            "Entity": "sales_final_dataset"
+                          }
+                        },
+                        "Property": "Name"
+                      }
+                    },
+                    "queryRef": "sales_final_dataset.Name",
+                    "nativeQueryRef": "Name",
+                    "active": true
+                  }
+                ]
+              },
+              "Y": {
+                "projections": [
+                  {
+                    "field": {
+                      "Aggregation": {
+                        "Expression": {
+                          "Column": {
+                            "Expression": {
+                              "SourceRef": {
+                                "Entity": "sales_final_dataset"
+                              }
+                            },
+                            "Property": "Sales First 180 Days"
+                          }
+                        },
+                        "Function": 5
+                      }
+                    },
+                    "queryRef": "CountNonNull(sales_final_dataset.Sales First 180 Days)",
+                    "nativeQueryRef": "Count of Sales First 180 Days"
+                  }
+                ]
+              }
+            },
+            "sortDefinition": {
+              "sort": [
+                {
+                  "field": {
+                    "Aggregation": {
+                      "Expression": {
+                        "Column": {
+                          "Expression": {
+                            "SourceRef": {
+                              "Entity": "sales_final_dataset"
+                            }
+                          },
+                          "Property": "Sales First 180 Days"
+                        }
+                      },
+                      "Function": 5
+                    }
+                  },
+                  "direction": "Descending"
+                }
+              ],
+              "isDefaultSort": true
+            }
+          },
+          "drillFilterOtherVisuals": true
+        },
+        "filterConfig": {
+          "filters": [
+            {
+              "name": "9397f5ba6de57986875a",
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "sales_final_dataset"
+                    }
+                  },
+                  "Property": "Name"
+                }
+              },
+              "type": "Categorical"
+            },
+            {
+              "name": "2662c6b513e92c804dd8",
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "sales_final_dataset"
+                        }
+                      },
+                      "Property": "Sales First 180 Days"
+                    }
+                  },
+                  "Function": 5
+                }
+              },
+              "type": "Advanced"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

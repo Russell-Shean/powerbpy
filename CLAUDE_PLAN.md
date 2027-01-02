@@ -1072,12 +1072,16 @@ wrappers like `add_line_chart()`, reusing the `_Chart` setters (legend, data
 labels, axes, series colors), each checked against a recording.
 
 Plan:
-1. [ ] `new --refresh`: the same baseline as line_chart (sales CSV + empty
-   page), with its automatic no-op save.
-2. [ ] `add-clustered-column-chart`: Name on X-axis, Sales First 180 Days on
-   Y-axis. What visualType does Desktop write (`clusteredColumnChart`?
-   powerbpy's `add_chart` docs say `columnChart`), and does the Y value get
-   Count or Sum?
+1. [x] `new --refresh` (00, 01): the same baseline as line_chart. The
+   first no-op save made the same 12 changes, all already in the learned
+   noise list.
+2. [x] `add-clustered-column-chart` (03; the user also enlarged the
+   visual): `visualType: clusteredColumnChart`; the value went to Y (unlike
+   line step 03) as Count (Function 5). `add_chart(chart_type=
+   "clusteredColumnChart", ..., "Count")` matches the query exactly.
+   The schema shows `columnChart` / `barChart` are the **stacked** charts,
+   so the test dashboard's page 1 `columnChart` is a stacked column chart
+   (it looks the same with one value).
 3. [ ] A clustered bar chart, and stacked variants, if their JSON differs
    only in visualType (the schema lists the types).
 4. [ ] Column-only settings: gap width / spacing, total labels for stacked
@@ -1085,6 +1089,14 @@ Plan:
 5. [ ] Check the shared setters against column recordings (legend, labels,
    axes), then the test dashboard, docs page and Desktop CI render, as for
    the line chart.
+
+Done:
+- [x] `page.add_column_chart()` and `page.add_bar_chart()` with
+  `layout="clustered" | "stacked" | "100% stacked"` (visualTypes in
+  `page.COLUMN_CHART_TYPES` / `BAR_CHART_TYPES`; only clustered column is
+  recorded so far), series_var, legend, data labels and y axis range
+  arguments; shared code in `_Page._add_bar_family()`.
+  `tests/unit/test_column_chart.py`.
 
 ## Part 4: The committed `test_dashboard/` sample
 

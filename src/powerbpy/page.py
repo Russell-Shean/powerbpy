@@ -11,6 +11,13 @@ import warnings
 
 from powerbpy._helpers import renamed_argument
 
+# Power BI's visualType for each layout. Recorded: a Clustered column chart is clusteredColumnChart
+# (tools/pbipgen/recordings/column_chart step 03). From the report theme schema: "columnChart" and
+# "barChart" are the *stacked* charts, and the 100% stacked ones have their own types.
+COLUMN_CHART_TYPES = {"clustered": "clusteredColumnChart", "stacked": "columnChart",
+                      "100% stacked": "hundredPercentStackedColumnChart"}
+BAR_CHART_TYPES = {"clustered": "clusteredBarChart", "stacked": "barChart",
+                   "100% stacked": "hundredPercentStackedBarChart"}
 
 class _Page:
     '''A python class used to model a Power BI dashboard page.
@@ -355,6 +362,195 @@ class _Page:
              .set_y_axis(start=y_axis_start, end=y_axis_end)
         if secondary_y_axis_start is not None or secondary_y_axis_end is not None:
             chart.set_secondary_y_axis(start=secondary_y_axis_start, end=secondary_y_axis_end)
+        return chart
+
+    # pylint: disable=too-many-arguments, too-many-locals
+    def add_column_chart(self,
+                         *,
+                         visual_id,
+                         data_source,
+                         x_axis_var,
+                         y_axis_var,
+                         x_position,
+                         y_position,
+                         height,
+                         width,
+                         layout="clustered",
+                         y_axis_var_aggregation_type="Sum",
+                         series_var=None,
+                         show_legend=None,
+                         legend_position=None,
+                         show_data_labels=None,
+                         y_axis_start=None,
+                         y_axis_end=None,
+                         visual_title=None,
+                         x_axis_title=None,
+                         y_axis_title=None,
+                         background_color="#FFFFFF",
+                         background_color_alpha=None,
+                         tab_order=-1001,
+                         z_position=6000,
+                         parent_group_id=None,
+                         alt_text="A column chart"):
+        '''Add a column chart (vertical bars) to the page
+
+        The x axis shows the categories and the y axis the summarized values. Format it further with the returned
+        chart's set_legend(), set_data_labels(), set_x_axis(), set_y_axis() and set_series_color().
+
+        Parameters
+        ----------
+        visual_id : str
+            A unique id for the chart on this page.
+        data_source : str
+            The dataset (table) the columns come from.
+        x_axis_var : str
+            The column whose values are the categories (one column, or group of columns, each).
+        y_axis_var : str
+            The column whose values are summarized into column heights.
+        x_position, y_position, height, width : int or float
+            Where the chart goes and its size, in pixels.
+        layout : str
+            "clustered" (the default; columns of a legend's groups side by side), "stacked" (on top of each
+            other) or "100% stacked" (stacked, each category filling the height).
+        y_axis_var_aggregation_type : str
+            How to summarize the y axis column. Defaults to "Sum". Options: "Sum", "Avg" (or "Average"), "Count"
+            (Power BI's Count: non-blank values), "Min", "Max", "Median", "StandardDeviation", "Variance".
+        series_var : str
+            A column whose values split each category into groups of columns (the Legend well).
+        show_legend, legend_position
+            See set_legend().
+        show_data_labels : bool
+            Show each column's value.
+        y_axis_start, y_axis_end : int or float
+            A fixed y axis range. By default Power BI fits the range to the data.
+        visual_title : str
+            The title above the chart.
+        x_axis_title, y_axis_title : str
+            Axis titles. Default to the column names.
+        background_color : str
+            Background color as a hex code. Defaults to white.
+        background_color_alpha : int
+            Background transparency, 0 (opaque) to 100.
+        tab_order, z_position, parent_group_id, alt_text
+            As for the other visuals.
+
+        Returns
+        -------
+        The new chart (a _Chart).
+        '''
+        return self._add_bar_family(COLUMN_CHART_TYPES,
+                                    visual_id=visual_id,
+                                    data_source=data_source,
+                                    x_axis_var=x_axis_var,
+                                    y_axis_var=y_axis_var,
+                                    x_position=x_position,
+                                    y_position=y_position,
+                                    height=height,
+                                    width=width,
+                                    layout=layout,
+                                    y_axis_var_aggregation_type=y_axis_var_aggregation_type,
+                                    series_var=series_var,
+                                    show_legend=show_legend,
+                                    legend_position=legend_position,
+                                    show_data_labels=show_data_labels,
+                                    y_axis_start=y_axis_start,
+                                    y_axis_end=y_axis_end,
+                                    visual_title=visual_title,
+                                    x_axis_title=x_axis_title,
+                                    y_axis_title=y_axis_title,
+                                    background_color=background_color,
+                                    background_color_alpha=background_color_alpha,
+                                    tab_order=tab_order,
+                                    z_position=z_position,
+                                    parent_group_id=parent_group_id,
+                                    alt_text=alt_text)
+
+    # pylint: disable=too-many-arguments, too-many-locals
+    def add_bar_chart(self,
+                      *,
+                      visual_id,
+                      data_source,
+                      x_axis_var,
+                      y_axis_var,
+                      x_position,
+                      y_position,
+                      height,
+                      width,
+                      layout="clustered",
+                      y_axis_var_aggregation_type="Sum",
+                      series_var=None,
+                      show_legend=None,
+                      legend_position=None,
+                      show_data_labels=None,
+                      y_axis_start=None,
+                      y_axis_end=None,
+                      visual_title=None,
+                      x_axis_title=None,
+                      y_axis_title=None,
+                      background_color="#FFFFFF",
+                      background_color_alpha=None,
+                      tab_order=-1001,
+                      z_position=6000,
+                      parent_group_id=None,
+                      alt_text="A bar chart"):
+        '''Add a bar chart (horizontal bars) to the page
+
+        The same as add_column_chart(), turned on its side. The argument names keep Power BI's meaning: the
+        "x axis" is the category axis, drawn down the left side, and the "y axis" is the value axis, drawn along
+        the bottom. So x_axis_var is the column of categories, y_axis_var the column summarized into bar
+        lengths, and y_axis_start / y_axis_end set the range of the value axis.
+
+        Parameters
+        ----------
+        See add_column_chart(). alt_text defaults to "A bar chart".
+
+        Returns
+        -------
+        The new chart (a _Chart).
+        '''
+        return self._add_bar_family(BAR_CHART_TYPES,
+                                    visual_id=visual_id,
+                                    data_source=data_source,
+                                    x_axis_var=x_axis_var,
+                                    y_axis_var=y_axis_var,
+                                    x_position=x_position,
+                                    y_position=y_position,
+                                    height=height,
+                                    width=width,
+                                    layout=layout,
+                                    y_axis_var_aggregation_type=y_axis_var_aggregation_type,
+                                    series_var=series_var,
+                                    show_legend=show_legend,
+                                    legend_position=legend_position,
+                                    show_data_labels=show_data_labels,
+                                    y_axis_start=y_axis_start,
+                                    y_axis_end=y_axis_end,
+                                    visual_title=visual_title,
+                                    x_axis_title=x_axis_title,
+                                    y_axis_title=y_axis_title,
+                                    background_color=background_color,
+                                    background_color_alpha=background_color_alpha,
+                                    tab_order=tab_order,
+                                    z_position=z_position,
+                                    parent_group_id=parent_group_id,
+                                    alt_text=alt_text)
+
+    def _add_bar_family(self, chart_types, *, layout, show_legend, legend_position, show_data_labels, y_axis_start,
+                        y_axis_end, x_axis_title, y_axis_title, **arguments):
+        """Shared by add_column_chart() and add_bar_chart(): chart_types maps each layout to its visualType."""
+        from powerbpy.chart import _Chart
+
+        if layout not in chart_types:
+            raise ValueError(f"layout must be one of {', '.join(chart_types)}, not {layout!r}")
+        chart = _Chart(self,
+                       chart_type=chart_types[layout],
+                       x_axis_title=arguments["x_axis_var"] if x_axis_title is None else x_axis_title,
+                       y_axis_title=arguments["y_axis_var"] if y_axis_title is None else y_axis_title,
+                       **arguments)
+        self.visuals.append(chart)
+        chart.set_legend(show=show_legend, position=legend_position) \
+             .set_data_labels(show=show_data_labels) \
+             .set_y_axis(start=y_axis_start, end=y_axis_end)
         return chart
 
     # pylint: disable=too-many-arguments

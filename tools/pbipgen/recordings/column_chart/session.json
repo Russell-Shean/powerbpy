@@ -1,0 +1,43 @@
+{
+  "feature": "column_chart",
+  "steps": [
+    {
+      "number": 0,
+      "folder": "00-baseline",
+      "kind": "baseline",
+      "note": "powerbpy baseline",
+      "time": "2027-01-02T22:45:41"
+    },
+    {
+      "number": 1,
+      "folder": "01-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-02T22:46:28",
+      "desktop": "WROTE 17 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 12
+    },
+    {
+      "number": 2,
+      "folder": "02-noop",
+      "kind": "noop",
+      "note": "automatic no-op save",
+      "time": "2027-01-02T22:47:16",
+      "desktop": "WROTE 14 file(s)",
+      "learned_patterns": 0,
+      "changes": 0,
+      "noise": 0
+    },
+    {
+      "number": 3,
+      "folder": "03-add-clustered-column-chart",
+      "kind": "change",
+      "note": "Insert a Clustered column chart: Name on X-axis, Sales First 180 Days on Y-axis (aggregation left as Desktop chose). The user also made the visual larger than its default (position and size only).",
+      "time": "2027-01-02T22:50:45",
+      "changes": 1,
+      "noise": 0
+    }
+  ]
+}
