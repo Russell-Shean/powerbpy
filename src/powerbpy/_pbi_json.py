@@ -21,11 +21,13 @@ Values are encoded the way Power BI Desktop writes them:
 from powerbpy._helpers import pbi_literal
 
 # Power BI's QueryAggregateFunction values, used by Aggregation fields.
+# "Count" is Desktop's Count menu item, which writes CountNonNull (5), not Count (2):
+# recorded in tools/pbipgen/recordings/line_chart step 33. Changed 2027-01-02 (it was 2).
 AGGREGATION_FUNCTIONS = {
     "Sum": 0,
     "Avg": 1,
     "Average": 1,
-    "Count": 2,
+    "Count": 5,
     "Min": 3,
     "Max": 4,
     "CountNonNull": 5,

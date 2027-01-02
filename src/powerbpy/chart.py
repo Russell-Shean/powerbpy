@@ -105,7 +105,7 @@ class _Chart(_Visual):
         y_axis_var: str
             Column name of a column from data_source that you want to use for the y axis of the chart
         y_axis_var_aggregation_type: str
-            Type of aggregation method you want to use to summarize y axis variable. Options: "Sum", "Avg" (or "Average"), "Count", "Min", "Max", "CountNonNull", "Median", "StandardDeviation", "Variance".
+            Type of aggregation method you want to use to summarize y axis variable. Options: "Sum", "Avg" (or "Average"), "Count" (Power BI's Count: non-blank values; "CountNonNull" is the same), "Min", "Max", "Median", "StandardDeviation", "Variance".
         x_position: int
             The x coordinate of where you want to put the chart on the page. Origin is page's top left corner.
         y_position: int
@@ -166,13 +166,13 @@ class _Chart(_Visual):
             # The Legend well; recorded from Power BI Desktop (tools/pbipgen/recordings/line_chart)
             roles["Series"] = [column_projection(data_source, series_var)]
         roles["Y"] = [projection(y_field,
-                                 f"{y_axis_var_aggregation_type}({data_source}.{y_axis_var})",
+                                 f"{_query_name(y_axis_var_aggregation_type)}({data_source}.{y_axis_var})",
                                  f"{_display_name(y_axis_var_aggregation_type)} of {y_axis_var}")]
         if secondary_y_axis_var is not None:
             # The Secondary y-axis well, the same shape as Y (line_chart step 19)
             agg = secondary_y_axis_var_aggregation_type
             roles["Y2"] = [projection(aggregation(data_source, secondary_y_axis_var, agg),
-                                      f"{agg}({data_source}.{secondary_y_axis_var})",
+                                      f"{_query_name(agg)}({data_source}.{secondary_y_axis_var})",
                                       f"{_display_name(agg)} of {secondary_y_axis_var}")]
         self.set_query(
             roles,
@@ -619,6 +619,11 @@ def _display_name(aggregation_type):
     Other names are used as they are.
     """
     return {"CountNonNull": "Count"}.get(aggregation_type, aggregation_type)
+
+
+def _query_name(aggregation_type):
+    """The aggregation's name in a queryRef: Desktop writes Count as "CountNonNull(...)" (step 33)."""
+    return {"Count": "CountNonNull"}.get(aggregation_type, aggregation_type)
 
 
 def _check_bools(**values):

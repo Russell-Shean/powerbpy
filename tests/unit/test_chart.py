@@ -10,7 +10,7 @@ BASE = {"visual_id": "chart", "data_source": "colony", "visual_title": "Lost col
         "x_position": 0, "y_position": 0, "height": 300, "width": 400}
 
 # Power BI's QueryAggregateFunction enum
-AGGREGATION_CODES = {"Sum": 0, "Avg": 1, "Count": 2, "Min": 3, "Max": 4}
+AGGREGATION_CODES = {"Sum": 0, "Avg": 1, "Count": 5, "Min": 3, "Max": 4}  # Count is Desktop's (CountNonNull)
 
 
 @pytest.mark.parametrize("chart_type", ["columnChart", "barChart", "lineChart", "pieChart"])
@@ -69,3 +69,16 @@ def test_aggregation_code_matches_type(data_page, visual_json, aggregation):
     function = visual_json(chart)["visual"]["query"]["queryState"]["Y"]["projections"][0][
         "field"]["Aggregation"]["Function"]
     assert function == AGGREGATION_CODES[aggregation]
+
+
+def test_count_is_desktops_count(data_page, visual_json):
+    # Desktop's Count menu item writes CountNonNull (5), queryRef CountNonNull(...), label "Count of ...";
+    # recorded in tools/pbipgen/recordings/line_chart step 33. "Count" and "CountNonNull" write the same.
+    projections = []
+    for index, name in enumerate(("Count", "CountNonNull")):
+        chart = data_page.add_chart(**{**BASE, "visual_id": f"count{index}", "y_axis_var_aggregation_type": name})
+        projections.append(visual_json(chart)["visual"]["query"]["queryState"]["Y"]["projections"][0])
+    assert projections[0] == projections[1]
+    assert projections[0]["field"]["Aggregation"]["Function"] == 5
+    assert projections[0]["queryRef"].startswith("CountNonNull(")
+    assert projections[0]["nativeQueryRef"].startswith("Count of ")

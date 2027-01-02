@@ -516,9 +516,9 @@ def test_secondary_y_count_matches_desktop(data_page, visual_json):
     # Desktop kept step 29's and 31's entries for the Large legend line, though the legend is gone.
     assert [entry["selector"]["data"][0]["scopeId"]["Comparison"]["Right"] for entry in theirs["objects"]["dataPoint"]] \
         == [{"Literal": {"Value": "'Large'"}}]
-    # Desktop's Count is CountNonNull (Function 5); powerbpy's "Count" is Function 2.
+    # Desktop's Count is CountNonNull (Function 5), and so is powerbpy's "Count".
     chart = data_page.add_line_chart(**ARGS, secondary_y_axis_var="Sales Last 180 Days",
-                                     secondary_y_axis_var_aggregation_type="CountNonNull")
+                                     secondary_y_axis_var_aggregation_type="Count")
     y = theirs["query"]["queryState"]["Y"]["projections"][0]
     y["queryRef"] = y["queryRef"].replace("CountNonNull(", "Sum(")  # left over from Desktop's first default
     assert visual_json(chart)["visual"]["query"] == theirs["query"]

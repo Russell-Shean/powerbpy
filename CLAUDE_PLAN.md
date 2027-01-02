@@ -1032,10 +1032,12 @@ Done (2027-01-01):
   "sec" names; every name checked against the schema) and
   `add_line_chart(secondary_y_axis_start=, secondary_y_axis_end=)`. Refused
   without a secondary value. Matches step 35 exactly.
-- [ ] **Question for the user:** powerbpy's `"Count"` writes Function 2,
-  but Desktop's Count menu item is CountNonNull (Function 5). Should
-  `"Count"` mean Desktop's Count (5)? That would change what existing
-  `add_chart(..., y_axis_var_aggregation_type="Count")` calls write.
+- [x] **`"Count"` now means Desktop's Count** (the user's decision,
+  2027-01-02, on branch `column-chart`): Function 5 (CountNonNull), queryRef
+  `CountNonNull(...)`, label "Count of ...". It wrote Function 2 before,
+  which Desktop never writes. `"CountNonNull"` writes the same. This changes
+  what existing `add_chart(..., y_axis_var_aggregation_type="Count")` calls
+  write; no snapshot used it.
   **Decision (user, 2027-01-02): colors in powerbpy's API are hex codes
   only; no theme colors.** A theme-color option was added and then removed.
 

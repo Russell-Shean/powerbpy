@@ -159,7 +159,7 @@ class _Page:
         y_axis_var : str
             Column name of a column from data_source that you want to use for the y axis of the chart
         y_axis_var_aggregation_type : str
-            Type of aggregation method you want to use to summarize y axis variable. Options: "Sum", "Avg" (or "Average"), "Count", "Min", "Max", "CountNonNull", "Median", "StandardDeviation", "Variance".
+            Type of aggregation method you want to use to summarize y axis variable. Options: "Sum", "Avg" (or "Average"), "Count" (Power BI's Count: non-blank values; "CountNonNull" is the same), "Min", "Max", "Median", "StandardDeviation", "Variance".
         x_position : int
             The x coordinate of where you want to put the chart on the page. The origin is the page's top left corner.
         y_position : int
@@ -269,7 +269,7 @@ class _Page:
         width : int
             The width of the chart on the page.
         y_axis_var_aggregation_type : str
-            How to summarize the y axis column. Defaults to "Sum". Options: "Sum", "Avg" (or "Average"), "Count", "Min", "Max", "CountNonNull", "Median", "StandardDeviation", "Variance".
+            How to summarize the y axis column. Defaults to "Sum". Options: "Sum", "Avg" (or "Average"), "Count" (Power BI's Count: non-blank values; "CountNonNull" is the same), "Min", "Max", "Median", "StandardDeviation", "Variance".
         series_var : str
             Optional column name from data_source for the Legend well: one line per value of this column.
         secondary_y_axis_var : str

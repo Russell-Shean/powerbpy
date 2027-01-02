@@ -42,7 +42,8 @@ chart = page.add_line_chart(visual_id="colonies_lost",
 ```
 
 `y_axis_var_aggregation_type` defaults to `"Sum"`. It can also be `"Count"`,
-`"Min"`, `"Max"`, `"Avg"`, `"CountNonNull"` or `"Median"`, among others. The
+`"Min"`, `"Max"`, `"Avg"` or `"Median"`, among others. `"Count"` is Power BI
+Desktop's Count: it counts the values that aren't blank. The
 axis titles default to the column names. Change them with `x_axis_title` and
 `y_axis_title`.
 
