@@ -114,9 +114,19 @@ settings you pass, and returns the chart, so calls can be chained:
 `add_chart()` makes. `set_markers()` and `set_lines()` work on line, area and
 line-and-column combo charts.
 
-`set_series_color()` names the line by its column (`y_axis_var` or
-`secondary_y_axis_var`). It doesn't work yet on charts split by a legend field
-(`series_var`). `set_lines(color=...)` colors every line at once.
+`set_series_color()` picks one line. On a chart without a legend field, name
+the line by its column (`y_axis_var` or `secondary_y_axis_var`). On a chart
+split by a legend field (`series_var`), name it by the field's value:
+
+```python
+(page.add_line_chart(visual_id="lost_by_season", data_source="colony",
+                     x_axis_var="year", y_axis_var="colony_lost", series_var="months",
+                     x_position=40, y_position=60, height=600, width=900)
+    .set_series_color("January-March", "#4F6D89")
+    .set_series_color("October-December", "#D64550"))
+```
+
+`set_lines(color=...)` colors every line at once.
 
 Colors are always hex codes, such as `"#D64550"`. Power BI Desktop's color
 picker also offers report theme colors, and saves those as a theme color number

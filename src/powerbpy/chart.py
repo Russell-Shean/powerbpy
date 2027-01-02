@@ -8,8 +8,12 @@
 from powerbpy._helpers import check_color
 from powerbpy._pbi_json import (
     AGGREGATION_FUNCTIONS,
+    EQUAL,
     aggregation,
+    column,
     column_projection,
+    comparison,
+    literal_value,
     projection,
     solid_color,
 )
@@ -486,8 +490,9 @@ class _Chart(_Visual):
         Parameters
         ----------
         series : str
-            The column the series shows: the chart's ``y_axis_var`` or ``secondary_y_axis_var``. Charts split by
-            a legend field (``series_var``) aren't supported yet.
+            Which line. Without a legend field: the column the line shows, the chart's ``y_axis_var`` or
+            ``secondary_y_axis_var``. With a legend field (``series_var``): a value of that field, for example
+            "Large" for the line of the stores whose Starting Size is Large.
         color : str
             A hex code, for example "#D64550".
 
@@ -495,22 +500,29 @@ class _Chart(_Visual):
         -------
         The chart, so calls can be chained.
         '''
-        query_state = self.visual_json["visual"]["query"]["queryState"]
-        if "Series" in query_state:
-            raise ValueError("set_series_color() doesn't support charts with a legend field (series_var) yet")
-        query_refs = {}
-        for role in ("Y", "Y2"):
-            for item in query_state.get(role, {}).get("projections", []):
-                query_refs[item["field"]["Aggregation"]["Expression"]["Column"]["Property"]] = item["queryRef"]
-        if series not in query_refs:
-            raise ValueError(f"series must be one of the chart's value columns ({', '.join(query_refs)}), "
-                             f"not {series!r}")
         if color is None:
             raise ValueError("color must be a hex code, for example '#D64550'")
         check_color("color", color)
-        # Recorded (line_chart step 25): dataPoint.fill, with the series' queryRef as the selector.
-        # Desktop wrote a theme color there; powerbpy writes the hex code in the same place.
-        self.update_object("dataPoint", {"fill": solid_color(color)}, selector={"metadata": query_refs[series]})
+        query_state = self.visual_json["visual"]["query"]["queryState"]
+        if "Series" in query_state:
+            # Recorded (line_chart step 29): a data selector, legend field = value.
+            if not isinstance(series, str):
+                raise ValueError(f"series must be a value of the legend field, as text, not {series!r}")
+            legend = query_state["Series"]["projections"][0]["field"]["Column"]
+            selector = {"data": [{"scopeId": comparison(EQUAL, column(legend["Expression"]["SourceRef"]["Entity"],
+                                                                      legend["Property"]),
+                                                       literal_value(series))}]}
+        else:
+            # Recorded (line_chart step 25): the series' queryRef as a metadata selector.
+            query_refs = {}
+            for role in ("Y", "Y2"):
+                for item in query_state.get(role, {}).get("projections", []):
+                    query_refs[item["field"]["Aggregation"]["Expression"]["Column"]["Property"]] = item["queryRef"]
+            if series not in query_refs:
+                raise ValueError(f"series must be one of the chart's value columns ({', '.join(query_refs)}), "
+                                 f"not {series!r}")
+            selector = {"metadata": query_refs[series]}
+        self.update_object("dataPoint", {"fill": solid_color(color)}, selector=selector)
         self._rewrite()
         return self
 

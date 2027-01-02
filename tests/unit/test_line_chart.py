@@ -11,7 +11,8 @@ secondary y axis (Desktop refuses one while Legend has a field), step 21
 set the y axis range to 0-5000, step 23 set the x axis text size to 14, and step 25 colored the secondary y
 axis line with a theme color (Lines > Series > Color), and step 27 removed the
 secondary y axis and put Starting Size in Legend (Desktop then dropped the
-step 25 color, whose series was gone). Replaying the committed
+step 25 color, whose series was gone), and step 29 colored the Large legend
+line with the hex code #4F6D89. Replaying the committed
 patches of those steps rebuilds the visual.json Desktop saved.
 """
 
@@ -427,12 +428,6 @@ def test_set_series_color_takes_only_hex_codes(data_page):
         chart.set_series_color("Sales First 180 Days")  # pylint: disable=no-value-for-parameter
 
 
-def test_set_series_color_refuses_legend_charts(data_page):
-    with pytest.raises(ValueError, match="legend field"):
-        data_page.add_line_chart(**ARGS, series_var="Starting Size").set_series_color("Sales First 180 Days",
-                                                                                     "#D64550")
-
-
 STEPS_TO_27 = (*STEPS_TO_25, "27-legend-instead-of-secondary-y")
 
 
@@ -444,3 +439,26 @@ def test_legend_after_secondary_y_matches_desktop(data_page, visual_json):
     projection = theirs["query"]["queryState"]["Y"]["projections"][0]
     projection["queryRef"] = projection["queryRef"].replace("CountNonNull(", "Sum(")  # Desktop's quirk
     assert ours == theirs["query"]
+
+
+def test_legend_series_color_matches_desktop(data_page, visual_json):
+    # Step 29: on a legend chart, a line is picked by a data selector (legend field = value).
+    chart = data_page.add_line_chart(**ARGS, series_var="Starting Size").set_series_color("Large", "#4F6D89")
+    theirs = desktop_visual(*STEPS_TO_27, "29-legend-series-color-large")["visual"]["objects"]["dataPoint"]
+    assert visual_json(chart)["visual"]["objects"]["dataPoint"] == theirs
+
+
+def test_legend_series_colors_per_value(data_page, visual_json):
+    chart = (data_page.add_line_chart(**ARGS, series_var="Starting Size")
+             .set_series_color("Large", "#4F6D89").set_series_color("Small", "#D64550")
+             .set_series_color("Large", "#118DFF"))
+    entries = visual_json(chart)["visual"]["objects"]["dataPoint"]
+    values = [entry["selector"]["data"][0]["scopeId"]["Comparison"]["Right"]["Literal"]["Value"] for entry in entries]
+    colors = [entry["properties"]["fill"]["solid"]["color"]["expr"]["Literal"]["Value"] for entry in entries]
+    assert list(zip(values, colors)) == [("'Large'", "'#118DFF'"), ("'Small'", "'#D64550'")]
+
+
+def test_legend_series_color_needs_a_text_value(data_page):
+    chart = data_page.add_line_chart(**ARGS, series_var="Starting Size")
+    with pytest.raises(ValueError, match="value of the legend field"):
+        chart.set_series_color(3, "#4F6D89")

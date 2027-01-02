@@ -892,6 +892,8 @@ Recorded so far (Desktop 2.161, baseline = sales CSV + empty page):
 | 25-line-color-one-series | Lines > Series: Sum of Sales Last 180 Days > Color, a preset | **`dataPoint.fill`** (not lineStyles), selector `{"metadata": <the series' queryRef>}`; a preset is `ThemeDataColor` ColorId 5, Percent -0.25 |
 | 26-noop | automatic no-op save | 0 changes |
 | 27-legend-instead-of-secondary-y | Y2 field removed, Starting Size in Legend | Y2 well removed, Series well added (same shape as step 07); the filter entry changed to Starting Size; **Desktop dropped the step 25 dataPoint entry itself**, because its series was gone |
+| 28-noop | automatic no-op save | 0 changes |
+| 29-legend-series-color-large | Lines > Series: Large > Color, custom hex #4F6D89 | `dataPoint.fill` as a hex Literal (the form powerbpy writes); selector `{"data": [{"scopeId": Comparison(Equal, Starting Size, 'Large')}]}` |
 
 Findings:
 - powerbpy's existing `add_chart(chart_type="lineChart")` writes the same
@@ -943,10 +945,12 @@ parameters from constants):
 7. [x] `y-axis-range` (step 21).
 8. [x] `x-axis-font-size-14` (step 23).
 9. [x] `line-color-one-series` (step 25): per-series settings use a
-   `{"metadata": queryRef}` selector. Not recorded yet: a series of a legend
-   field (probably a data selector on the field's value), per-series line
-   width/style/markers (probably lineStyles with the same selector),
-   secondary axis formatting (y2Axis).
+   `{"metadata": queryRef}` selector.
+10. [x] `legend-instead-of-secondary-y` (step 27) and
+   `legend-series-color-large` (step 29): a legend value's line uses a data
+   selector (field = value). Not recorded yet: per-series line
+   width/style/markers (probably lineStyles with the same selectors),
+   secondary axis formatting (y2Axis), numeric or date legend values.
 **Microsoft's report theme schema lists every formatting option.**
 `reportThemeSchema-<version>.json` in github.com/microsoft/powerbi-desktop-samples
 ("Report Theme JSON Schema", one file per Desktop release; 2.161 matches our
@@ -1001,8 +1005,9 @@ Done (2027-01-01):
   test checks that every setter writes font sizes in that format.
 - [x] `chart.set_series_color(series, color)`: dataPoint.fill with the
   series' queryRef as selector. `_Visual.update_object(selector=)` merges per
-  selector. Refuses legend-field charts (not recorded). Matches step 25
-  except the fill value: Desktop wrote a theme color.
+  selector. Matches step 25 except the fill value: Desktop wrote a theme
+  color. On legend charts (step 29) `series` is a legend value (text only;
+  number/date values aren't recorded) and the entry matches Desktop exactly.
   **Decision (user, 2027-01-02): colors in powerbpy's API are hex codes
   only; no theme colors.** A theme-color option was added and then removed.
 
