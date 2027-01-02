@@ -1,0 +1,19 @@
+{
+  "baseline.Report/definition/pages/page1/visuals/024b94553e0c9b5080b1/visual.json": [
+    {
+      "op": "replace",
+      "path": "/filterConfig/filters/0/name",
+      "value": "310d723023320d987d06"
+    },
+    {
+      "op": "replace",
+      "path": "/filterConfig/filters/1/name",
+      "value": "45e94baba47c1972a5a9"
+    },
+    {
+      "op": "replace",
+      "path": "/visual/visualType",
+      "value": "hundredPercentStackedBarChart"
+    }
+  ]
+}

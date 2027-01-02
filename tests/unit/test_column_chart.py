@@ -4,7 +4,8 @@ tools/pbipgen/recordings/column_chart holds what Desktop saved (see its
 session.json): step 03 added a Clustered column chart with Name on the X-axis
 and Sales First 180 Days on the Y-axis, which Desktop summarised with Count;
 step 05 changed it to a Stacked column chart, step 07 set Space between
-categories to 66%, and step 09 set the Y-axis decimal places to 2.
+categories to 66%, step 09 set the Y-axis decimal places to 2, and step 11 changed
+the type to 100% stacked bar chart.
 """
 
 # pylint: disable=missing-function-docstring
@@ -140,3 +141,15 @@ def test_every_decimal_places_setting_is_a_whole_number(data_page, visual_json):
     for name, key in (("labels", "labelPrecision"), ("valueAxis", "labelPrecision"),
                       ("categoryAxis", "labelPrecision"), ("y2Axis", "secLabelPrecision")):
         assert objects[name][0]["properties"][key] == {"expr": {"Literal": {"Value": "3L"}}}, name
+
+
+def test_hundred_percent_stacked_bar_chart_matches_desktop(data_page, visual_json):
+    # Step 11: changing the type to 100% stacked bar chart changed only visualType, so bar charts keep the
+    # column charts' wells and query.
+    theirs = desktop_visual("03-add-clustered-column-chart", "05-change-to-stacked-column",
+                            "07-space-between-categories", "09-y-axis-decimal-places",
+                            "11-change-to-100-percent-stacked-bar")["visual"]
+    chart = data_page.add_bar_chart(**ARGS, layout="100% stacked", y_axis_var_aggregation_type="Count")
+    ours = visual_json(chart)["visual"]
+    assert ours["visualType"] == theirs["visualType"] == "hundredPercentStackedBarChart"
+    assert ours["query"] == theirs["query"]

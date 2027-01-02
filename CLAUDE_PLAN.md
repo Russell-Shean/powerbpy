@@ -1096,6 +1096,10 @@ Plan:
    The risk was real: powerbpy wrote decimal places with D (bug 28). Every
    decimal_places setting now writes L (`chart._whole_number()`); page 5's
    snapshot changed from 0D to 0L.
+   `change-to-100-percent-stacked-bar` (11; the user meant the 100% stacked
+   column icon, next to it): only visualType changed, to
+   `hundredPercentStackedBarChart`. So bar charts keep the column charts'
+   wells and query.
 5. [ ] Other column-only settings (schema): `layout` (clusteredGapSize, clusteredGapOverlaps,
    seriesOrderReversed ...), `dataPoint` borders and rounded corners
    (cornerRadius ...), one column's color (dataPoint, like line step 25).
